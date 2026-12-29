@@ -46,7 +46,7 @@ struct ContentView: View {
     }
 
     private var kernelReadWriteSection: some View {
-        Section("Kernel Read Write") {
+        Section {
             if !mgr.profileReady {
                 HStack {
                     Text("Loading signed device profile…")
@@ -132,6 +132,8 @@ struct ContentView: View {
                     .disabled(!mgr.dsready || mgr.vfsrunning || mgr.sbxrunning || (mgr.vfsready && mgr.sbxready))
                 }
             }
+        } header: {
+            Text("Kernel Read Write")
         } footer: {
             if isdebugged() {
                 Text("Not available while a debugger is attached.")
