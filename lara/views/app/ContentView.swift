@@ -2,130 +2,102 @@
 //  ContentView.swift
 //  lara
 //
-//  Created by ruter on 23.03.26.
-//
 
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct ContentView: View {
     @EnvironmentObject private var mgr: laramgr
-    @ObservedObject private var logger = globallogger
-    @AppStorage("selectedMethod") private var selectedmethod: method = .hybrid
-    @AppStorage("logsdisplaymode") private var selectedlogsdisplaymode: logsdisplaymode = .toolbar
-    @AppStorage("loggerNoBS") private var loggernobs: Bool = true
-    
-    @State private var showSettings: Bool = false
-    @State private var dlingkcache: Bool = false
-    
-    init() {
-        globallogger.capture()
-    }
-    
+    @State private var fetchingKernelcache = false
+
     var body: some View {
         NavigationStack {
             List {
-                AlertsSection
-                KRWSection
-                RCSection
-                ActionsSection
-                DebugSection
-                InlineLogsSection
+                kernelReadWriteSection
+                Section("3-App Limit") {
+                    NavigationLink {
+                        AppsView()
+                    } label: {
+                        Label("Bypass 3 App Limit", systemImage: "app.badge")
+                    }
+                }
+                Section("OTA Updates") {
+                    NavigationLink {
+                        OTAExtrasView(mgr: mgr)
+                    } label: {
+                        Label("OTA Update Controls", systemImage: "icloud.slash")
+                    }
+                }
+                Section("Sandbox Token") {
+                    NavigationLink {
+                        SandboxTokenView()
+                    } label: {
+                        Label("Issue Sandbox Token", systemImage: "key.horizontal")
+                    }
+                }
+                Section {
+                    Button("Respring", systemImage: "arrow.clockwise") {
+                        mgr.respring()
+                    }
+                    .disabled(mgr.respringInProgress || mgr.showrespring)
+                }
             }
             .navigationTitle("lara")
-            .toolbar {
-                if selectedlogsdisplaymode == .toolbar {
-                    Button(action: {
-                        mgr.showLogs.toggle()
-                    }) {
-                        Image(systemName: "terminal")
-                    }
-                }
-                Button(action: {
-                    showSettings.toggle()
-                }) {
-                    Image(systemName: "gear")
-                }
-            }
-            .sheet(isPresented: $showSettings) {
-                SettingsView()
-            }
         }
     }
-    
-    private var AlertsSection: some View {
-        Section {
-            if !mgr.hasOffsets {
-                PlainAlert(title: "No offsets found!", icon: "exclamationmark.triangle.fill", text: "Kernelcache offsets are missing. Click \"Run Exploit\" and then fetch the offsets.")
+
+    private var kernelReadWriteSection: some View {
+        Section("Kernel Read Write") {
+            if !mgr.profileReady {
+                HStack {
+                    Text("Loading signed device profile…")
+                    Spacer()
+                    ProgressView()
+                }
+            } else if !mgr.hasOffsets {
+                Label("Kernelcache offsets are missing.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
             }
-        }
-    }
-    
-    private var KRWSection: some View {
-        Section {
-            LabeledContent(content: {
+
+            LabeledContent {
                 if mgr.dsready {
-                    Image(systemName: "checkmark.circle")
+                    Image(systemName: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
                 } else if mgr.dsrunning {
-                    VStack(alignment: .trailing, spacing: 2) {
-                        HStack {
-                            Text("\(Int(mgr.dsprogress * 100))%")
-                            ProgressView()
-                        }
-                        if !mgr.dsstatus.isEmpty {
-                            Text(mgr.dsstatus)
-                                .font(.caption2)
-                                .foregroundColor(.secondary)
-                                .multilineTextAlignment(.trailing)
-                        }
+                    HStack(spacing: 8) {
+                        Text("\(Int(mgr.dsprogress * 100))%")
+                        ProgressView()
                     }
                 } else if mgr.dsattempted && mgr.dsfailed {
-                    Image(systemName: "xmark.circle")
+                    Image(systemName: "xmark.circle.fill")
+                        .foregroundStyle(.red)
                 }
-            }) {
-                Button((mgr.dsattempted && mgr.dsfailed) ? "Retry Exploit" : "Run Exploit", action: {
+            } label: {
+                Button(mgr.dsattempted && mgr.dsfailed ? "Retry Exploit" : "Run Exploit") {
                     offsets_init()
                     mgr.run()
-                })
-                .disabled(mgr.dsready || mgr.dsrunning || isdebugged())
+                }
+                .disabled(!mgr.profileReady || mgr.dsready || mgr.dsrunning || isdebugged())
             }
+
             if mgr.dsrunning {
                 Button("Cancel Exploit", role: .destructive) {
                     mgr.cancelRun()
                 }
             }
+
             if !mgr.dsstatus.isEmpty && !mgr.dsready && !mgr.dsrunning {
                 Text(mgr.dsstatus)
                     .font(.footnote)
-                    .foregroundColor(mgr.dsfailed ? .red : .secondary)
+                    .foregroundStyle(mgr.dsfailed ? .red : .secondary)
             }
-            
-            if !mgr.hasOffsets {
+
+            if mgr.profileReady && !mgr.hasOffsets {
                 Button {
-                    guard !dlingkcache else { return }
-                    dlingkcache = true
-
-                    DispatchQueue.global(qos: .userInitiated).async {
-                        let fetched = fetchkcache()
-
-                        if fetched {
-                            let dlkc = dlkcache()
-                            DispatchQueue.main.async {
-                                mgr.hasOffsets = dlkc
-                                dlingkcache = false
-                            }
-                            return
-                        }
-
-                        DispatchQueue.main.async {
-                            mgr.hasOffsets = false
-                            dlingkcache = false
-                        }
-                    }
+                    fetchKernelcache()
                 } label: {
-                    if dlingkcache {
+                    if fetchingKernelcache {
                         HStack {
-                            Text("Fetching Kernelcache...")
+                            Text("Fetching Kernelcache…")
                             Spacer()
                             ProgressView()
                         }
@@ -133,235 +105,50 @@ struct ContentView: View {
                         Text("Fetch Kernelcache")
                     }
                 }
-                .disabled(dlingkcache || !mgr.dsready)
-            } else {
-                if selectedmethod == .hybrid {
-                    LabeledContent(content: {
-                        if mgr.vfsready && mgr.sbxready {
-                            Image(systemName: "checkmark.circle")
-                        } else if mgr.vfsrunning || mgr.sbxrunning {
-                            HStack {
-                                Text("Running...")
-                                ProgressView()
-                            }
-                        } else if (mgr.vfsattempted && mgr.vfsfailed) || (mgr.sbxattempted && mgr.sbxfailed) {
-                            Image(systemName: "xmark.circle")
+                .disabled(fetchingKernelcache || !mgr.dsready)
+            }
+
+            if mgr.hasOffsets {
+                LabeledContent {
+                    if mgr.vfsready && mgr.sbxready {
+                        Image(systemName: "checkmark.circle.fill")
+                            .foregroundStyle(.green)
+                    } else if mgr.vfsrunning || mgr.sbxrunning {
+                        HStack(spacing: 8) {
+                            Text(mgr.vfsrunning ? "Initializing VFS…" : "Escaping sandbox…")
+                            ProgressView()
                         }
-                    }) {
-                        Button("Initialize System", action: {
-                            mgr.vfsinit { _ in
-                                mgr.sbxescape()
-                            }
-                        })
-                        .disabled(!mgr.hasOffsets || !mgr.dsready || mgr.vfsrunning || mgr.sbxrunning || (mgr.vfsready && mgr.sbxready))
+                    } else if (mgr.vfsattempted && mgr.vfsfailed) || (mgr.sbxattempted && mgr.sbxfailed) {
+                        Image(systemName: "xmark.circle.fill")
+                            .foregroundStyle(.red)
                     }
-                }
-                
-                // initalize vfs
-                if selectedmethod == .vfs {
-                    LabeledContent(content: {
-                        if mgr.vfsready {
-                            Image(systemName: "checkmark.circle")
-                        } else if mgr.vfsrunning {
-                            HStack {
-                                Text("\(Int(mgr.dsprogress * 100))%")
-                                ProgressView()
-                            }
-                        } else if mgr.vfsattempted && mgr.vfsfailed {
-                            Image(systemName: "xmark.circle")
-                        }
-                    }) {
-                        Button("Initialize VFS", action: {
-                            mgr.vfsinit()
-                        })
-                        .disabled(!mgr.dsready || mgr.vfsready || mgr.vfsrunning || isdebugged())
-                    }
-                }
-                
-                // escape sandbox
-                if selectedmethod == .sbx {
-                    LabeledContent(content: {
-                        if mgr.sbxready {
-                            Image(systemName: "checkmark.circle")
-                        } else if mgr.sbxrunning {
-                            HStack {
-                                Text("Running...")
-                                ProgressView()
-                            }
-                        } else if mgr.sbxattempted && mgr.sbxfailed {
-                            Image(systemName: "xmark.circle")
-                        }
-                    }) {
-                        Button("Escape Sandbox", action: {
+                } label: {
+                    Button("Initialize System") {
+                        mgr.vfsinit { vfsReady in
+                            guard vfsReady else { return }
                             mgr.sbxescape()
-                        })
-                        .disabled(!mgr.dsready || mgr.sbxready || mgr.sbxrunning || isdebugged())
+                        }
                     }
+                    .disabled(!mgr.dsready || mgr.vfsrunning || mgr.sbxrunning || (mgr.vfsready && mgr.sbxready))
                 }
             }
-        } header: {
-            HeaderLabel(text: "Kernel Read Write", icon: "externaldrive")
         } footer: {
             if isdebugged() {
                 Text("Not available while a debugger is attached.")
             }
         }
     }
-    
-    private var RCSection: some View {
-        Group {
-            #if !DISABLE_REMOTECALL
-            Section {
-                // init remotecall
-                LabeledContent(content: {
-                    if mgr.rcready {
-                        Image(systemName: "checkmark.circle")
-                    } else if mgr.rcrunning {
-                        HStack {
-                            Text("Running...")
-                            ProgressView()
-                        }
-                    } else if mgr.rcfailed {
-                        Image(systemName: "xmark.circle")
-                    }
-                }) {
-                    Button("Initalize RemoteCall", action: {
-                        mgr.rcinit(process: "SpringBoard", migbypass: false) { success in
-                            if success {
-                                mgr.logmsg("rc init succeeded!")
-                                let pid = mgr.rccall(name: "getpid")
-                                mgr.logmsg("remote getpid() returned: \(pid)")
-                            } else {
-                                mgr.logmsg("rc init failed")
-                                mgr.rcfailed = true
-                            }
-                        }
-                    })
-                    .disabled(!mgr.dsready || isdebugged() || mgr.rcrunning || mgr.rcready)
-                }
-                
-                // destroy remotecall
-                if mgr.rcready {
-                    Button("Destroy Remotecall", action: {
-                        mgr.rcdestroy()
-                    })
-                }
-            } header: {
-                HeaderLabel(text: "RemoteCall", icon: "syringe")
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    if let error = mgr.rcLastError ?? mgr.sbProc?.lastError {
-                        Text(LF("Error: %@", String(describing: error)))
-                            .foregroundColor(.red)
-                    }
-                    if RemoteCall.isLiveContainerRuntime() && !RemoteCall.isLiveProcessRuntime() {
-                        Text("RemoteCall needs a PAC-enabled LiveContainer launch context. The main exploit may still work when RemoteCall is unavailable.")
-                    }
-                    if isdebugged() {
-                        Text("Not available when a debugger is attached.")
-                    }
-                    Text("RemoteCall is relatively unstable and may not work properly.")
-                    if isIOS16() {
-                        Text("iOS 16 tip: Open Control Center after tapping Initialize RemoteCall. This significantly improves the success rate and speed.")
-                            .fontWeight(.semibold)
-                            .foregroundColor(.orange)
-                        Text("If initialization fails after about 2 minutes, respring, relaunch Lara, and try again.")
-                            .fontWeight(.semibold)
-                            .foregroundColor(.red)
-                    }
-                }
-                .font(.footnote)
-            }
-            #endif
-        }
-    }
-    
-    private var ActionsSection: some View {
-        Section(header: HeaderLabel(text: "Actions", icon: "wrench.and.screwdriver")) {
-            Button("Respring", action: {
-                mgr.respring()
-            })
-            
-            Button("Panic!", action: {
-                mgr.panic()
-            })
-            
-            if isdebugged() {
-                Button("Detach Debugger", action: {
-                    exit(0)
-                })
-            }
-        }
-    }
-    
-    private var DebugSection: some View {
-        Group {
-            if weonadebugbuild_pjbweouttahereexclamationmark {
-                if mgr.dsready {
-                    Section(header: HeaderLabel(text: "Debug Only", icon: "ant")) {
-                        LabeledContent("kernel_base") {
-                            Text(String(format: "0x%llx", mgr.kernbase))
-                                .font(.system(.body, design: .monospaced))
-                                .foregroundColor(.secondary)
-                        }
-                        LabeledContent("kernel_slide") {
-                            Text(String(format: "0x%llx", mgr.kernslide))
-                                .font(.system(.body, design: .monospaced))
-                                .foregroundColor(.secondary)
-                        }
-                    }
-                }
-            }
-        }
-    }
 
-    @ViewBuilder
-    private var InlineLogsSection: some View {
-        if selectedlogsdisplaymode == .content {
-            Section {
-                ScrollView {
-                    if loggernobs {
-                        let combined = logger.logs.joined(separator: "\n")
-                        Text(combined)
-                            .font(.system(size: 13, design: .monospaced))
-                            .lineSpacing(1)
-                            .textSelection(.enabled)
-                            .onTapGesture {
-                                UIPasteboard.general.string = combined
-                                UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                            }
-                    } else {
-                        ForEach(Array(logger.logs.enumerated()), id: \.offset) { _, log in
-                            Text(log)
-                                .font(.system(size: 13, design: .monospaced))
-                                .lineSpacing(1)
-                                .textSelection(.enabled)
-                                .onTapGesture {
-                                    UIPasteboard.general.string = log
-                                    UIImpactFeedbackGenerator(style: .light).impactOccurred()
-                                }
-                        }
-                    }
-                }
-                .frame(height: 250)
-                
-                Button("Copy All") {
-                    UIPasteboard.general.string = logger.logs.joined(separator: "\n\n")
-                    UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-                }
-                
-                Button("Clear") {
-                    logger.clear()
-                }
-                .foregroundColor(.red)
-            } header: {
-                HeaderLabel(text: "Logs", icon: "terminal")
+    private func fetchKernelcache() {
+        guard !fetchingKernelcache else { return }
+        fetchingKernelcache = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            let fetched = fetchkcache()
+            let ready = fetched && dlkcache()
+            DispatchQueue.main.async {
+                mgr.hasOffsets = ready
+                fetchingKernelcache = false
             }
         }
     }
-}
-
-#Preview {
-    ContentView()
-        .environmentObject(laramgr())
 }

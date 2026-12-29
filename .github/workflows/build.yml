@@ -1,8 +1,8 @@
-name: build
+name: build-and-release
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, lara-f2-minimal-1.0.29.1 ]
   pull_request:
   workflow_dispatch:
 
@@ -30,27 +30,26 @@ jobs:
       - name: install ldid
         run: brew install ldid
 
-      - name: build
+      - name: build and verify ipa
         run: |
           chmod +x scripts/build_ipa.sh
           ./scripts/build_ipa.sh
 
-      - name: upload artifact (PR only)
+      - name: upload pull request artifact
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: lara-ipa
+          name: lara_v1.0.29.1
           path: |
-            build/lara.ipa
+            build/lara_v1.0.29.1.ipa
             build/xcodebuild.log
 
-      - name: upload release ipa
+      - name: upload release artifact
         if: github.event_name != 'pull_request'
         uses: actions/upload-artifact@v4
         with:
           name: release-ipa
-          path: build/lara.ipa
-
+          path: build/lara_v1.0.29.1.ipa
 
   release:
     if: github.event_name != 'pull_request'
@@ -58,51 +57,25 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: checkout
-        uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-
       - name: download ipa
         uses: actions/download-artifact@v4
         with:
           name: release-ipa
           path: build/
 
-      - name: get last 12h commits
-        run: |
-          COMMITS=$(git log --since="12 hours ago" --pretty=format:"- %h %s (%an)")
-          if [ -z "$COMMITS" ]; then
-            COMMITS="no commits in the last 12 hours"
-          fi
-
-          echo "COMMITS<<EOF" >> $GITHUB_ENV
-          echo "$COMMITS" >> $GITHUB_ENV
-          echo "EOF" >> $GITHUB_ENV
-
-      - name: write release notes
-        run: |
-          cat <<EOF > release_notes.txt
-          lara nightly build
-          
-          Last 12 hours commits:
-          
-          ${COMMITS}
-          EOF
-
-      - name: update nightly release
+      - name: publish release with blank notes
         env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          VERSION_TAG: v1.0.29.1
+          RELEASE_TITLE: lara 1.0.29.1
+          IPA_PATH: build/lara_v1.0.29.1.ipa
         run: |
-          gh release view nightly >/dev/null 2>&1 || \
-          gh release create nightly \
-            --title "Nightly" \
-            --notes "initial nightly" \
-            --prerelease
-      
-          gh release edit nightly \
-            --title "Nightly" \
-            --notes-file release_notes.txt \
-            --prerelease
-      
-          gh release upload nightly build/lara.ipa --clobber
+          if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
+            gh release edit "$VERSION_TAG" --title "$RELEASE_TITLE" --notes ""
+            gh release upload "$VERSION_TAG" "$IPA_PATH" --clobber
+          else
+            gh release create "$VERSION_TAG" "$IPA_PATH" \
+              --target "$GITHUB_SHA" \
+              --title "$RELEASE_TITLE" \
+              --notes ""
+          fi

@@ -14,40 +14,6 @@
 #import "apfs.h"
 #import "vfs.h"
 #import "sbx.h"
-#import "IconServices.h"
-#import "rc.h"
-#import "RemoteCall.h"
-#import "rctest.h"
-#import "decrypt.h"
-#import "persistence.h"
 #import "ota.h"
-#import "screentime.h"
-#import "classes/cyanide_home/CHome.h"
-void cy_clear_external_proc(void);
-
-#import <zlib.h>
 
 long findcachedataoff(const char *mgkey);
-void LaraClearIconCache(void);
-
-@interface UIDevice(Private)
-+ (BOOL)_hasHomeButton;
-@end
-
-void test(NSString *path);
-
-NS_ASSUME_NONNULL_BEGIN
-
-@interface VarCleanBridge : NSObject
-
-+ (NSDictionary *)loadRulesNamed:(NSString *)resourceName
-                        inBundle:(NSBundle *)bundle
-                           error:(NSError * _Nullable * _Nullable)error;
-
-+ (BOOL)probePathExists:(NSString *)path
-            isDirectory:(BOOL *)isDirectory
-              isSymlink:(BOOL *)isSymlink;
-
-@end
-
-NS_ASSUME_NONNULL_END
