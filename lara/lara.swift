@@ -33,7 +33,6 @@ struct lara: App {
     private func startProfileSetup() {
         guard !startupStarted else { return }
         startupStarted = true
-        mgr.sceneIsActive = true
         mgr.dsstatus = L("Loading signed device profile…")
 
         Task { @MainActor in
@@ -69,7 +68,6 @@ struct lara: App {
     }
 
     private func handleBackground() {
-        mgr.sceneIsActive = false
         var backgroundTask = UIBackgroundTaskIdentifier.invalid
         backgroundTask = UIApplication.shared.beginBackgroundTask(
             withName: "lara-lifecycle-teardown",
@@ -85,6 +83,6 @@ struct lara: App {
                 UIApplication.shared.endBackgroundTask(backgroundTask)
                 backgroundTask = .invalid
             }
-        }, reinitAfter: true)
+        })
     }
 }

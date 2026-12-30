@@ -7,7 +7,12 @@ import SwiftUI
 
 struct ContentView: View {
     @EnvironmentObject private var mgr: laramgr
+    @Environment(\.scenePhase) private var scenePhase
     @State private var fetchingKernelcache = false
+    @State private var initializingSystem = false
+    @State private var systemSetupStatus = ""
+    @State private var systemSetupFailed = false
+    @State private var setupGeneration = 0
 
     var body: some View {
         NavigationStack {
@@ -42,6 +47,7 @@ struct ContentView: View {
                 }
             }
             .navigationTitle("lara")
+            .onChange(of: scenePhase, perform: handleSetupScenePhase)
         }
     }
 
@@ -59,36 +65,32 @@ struct ContentView: View {
             }
 
             LabeledContent {
-                if mgr.dsready {
+                if mgr.dsready && mgr.vfsready && mgr.sbxready {
                     Image(systemName: "checkmark.circle.fill")
                         .foregroundStyle(.green)
-                } else if mgr.dsrunning {
-                    HStack(spacing: 8) {
-                        Text("\(Int(mgr.dsprogress * 100))%")
-                        ProgressView()
-                    }
-                } else if mgr.dsattempted && mgr.dsfailed {
+                } else if initializingSystem || mgr.dsrunning || mgr.vfsrunning || mgr.sbxrunning {
+                    ProgressView()
+                } else if systemSetupFailed || (mgr.dsattempted && mgr.dsfailed) || (mgr.vfsattempted && mgr.vfsfailed) || (mgr.sbxattempted && mgr.sbxfailed) {
                     Image(systemName: "xmark.circle.fill")
                         .foregroundStyle(.red)
                 }
             } label: {
-                Button(mgr.dsattempted && mgr.dsfailed ? "Retry Exploit" : "Run Exploit") {
-                    offsets_init()
-                    mgr.run()
+                Button("Run & Initialize System", systemImage: "bolt.fill") {
+                    startSystemInitialization()
                 }
-                .disabled(!mgr.profileReady || mgr.dsready || mgr.dsrunning || isdebugged())
+                .disabled(!mgr.profileReady || initializingSystem || mgr.dsrunning || mgr.vfsrunning || mgr.sbxrunning || mgr.lifecycleTeardownInFlight || (mgr.dsready && mgr.vfsready && mgr.sbxready) || isdebugged())
+            }
+
+            if !systemSetupStatus.isEmpty {
+                Text(systemSetupStatus)
+                    .font(.footnote)
+                    .foregroundStyle(systemSetupFailed ? .red : .secondary)
             }
 
             if mgr.dsrunning {
                 Button("Cancel Exploit", role: .destructive) {
                     mgr.cancelRun()
                 }
-            }
-
-            if !mgr.dsstatus.isEmpty && !mgr.dsready && !mgr.dsrunning {
-                Text(mgr.dsstatus)
-                    .font(.footnote)
-                    .foregroundStyle(mgr.dsfailed ? .red : .secondary)
             }
 
             if mgr.profileReady && !mgr.hasOffsets {
@@ -107,31 +109,6 @@ struct ContentView: View {
                 }
                 .disabled(fetchingKernelcache || !mgr.dsready)
             }
-
-            if mgr.hasOffsets {
-                LabeledContent {
-                    if mgr.vfsready && mgr.sbxready {
-                        Image(systemName: "checkmark.circle.fill")
-                            .foregroundStyle(.green)
-                    } else if mgr.vfsrunning || mgr.sbxrunning {
-                        HStack(spacing: 8) {
-                            Text(mgr.vfsrunning ? "Initializing VFS…" : "Escaping sandbox…")
-                            ProgressView()
-                        }
-                    } else if (mgr.vfsattempted && mgr.vfsfailed) || (mgr.sbxattempted && mgr.sbxfailed) {
-                        Image(systemName: "xmark.circle.fill")
-                            .foregroundStyle(.red)
-                    }
-                } label: {
-                    Button("Initialize System") {
-                        mgr.vfsinit { vfsReady in
-                            guard vfsReady else { return }
-                            mgr.sbxescape()
-                        }
-                    }
-                    .disabled(!mgr.dsready || mgr.vfsrunning || mgr.sbxrunning || (mgr.vfsready && mgr.sbxready))
-                }
-            }
         } header: {
             Text("Kernel Read Write")
         } footer: {
@@ -139,6 +116,95 @@ struct ContentView: View {
                 Text("Not available while a debugger is attached.")
             }
         }
+    }
+
+    private func startSystemInitialization() {
+        guard !initializingSystem else { return }
+        setupGeneration &+= 1
+        let generation = setupGeneration
+        initializingSystem = true
+        systemSetupFailed = false
+        systemSetupStatus = ""
+
+        guard mgr.dsready else {
+            systemSetupStatus = L("Starting exploit")
+            offsets_init()
+            mgr.run { success in
+                guard generation == setupGeneration else { return }
+                guard success else {
+                    failSystemInitialization("Exploit initialization failed — see log")
+                    return
+                }
+                initializeVFS(generation: generation)
+            }
+            return
+        }
+
+        initializeVFS(generation: generation)
+    }
+
+    private func initializeVFS(generation: Int) {
+        guard generation == setupGeneration else { return }
+        guard !mgr.vfsready else {
+            escapeSandbox(generation: generation)
+            return
+        }
+        guard mgr.dsready && mgr.hasOffsets else {
+            failSystemInitialization("Kernelcache offsets are missing.")
+            return
+        }
+
+        systemSetupStatus = L("Initializing VFS…")
+        mgr.vfsinit { ready in
+            guard generation == setupGeneration else { return }
+            guard ready else {
+                failSystemInitialization("VFS initialization failed. Check the log.")
+                return
+            }
+            escapeSandbox(generation: generation)
+        }
+    }
+
+    private func escapeSandbox(generation: Int) {
+        guard generation == setupGeneration else { return }
+        guard !mgr.sbxready else {
+            finishSystemInitialization()
+            return
+        }
+        guard mgr.dsready && mgr.hasOffsets && mgr.vfsready else {
+            failSystemInitialization("VFS initialization failed. Check the log.")
+            return
+        }
+
+        systemSetupStatus = L("Escaping sandbox…")
+        mgr.sbxescape { ready in
+            guard generation == setupGeneration else { return }
+            guard ready else {
+                failSystemInitialization("Sandbox escape failed. Check the log.")
+                return
+            }
+            finishSystemInitialization()
+        }
+    }
+
+    private func finishSystemInitialization() {
+        initializingSystem = false
+        systemSetupFailed = false
+        systemSetupStatus = L("System initialization completed.")
+    }
+
+    private func failSystemInitialization(_ message: String) {
+        initializingSystem = false
+        systemSetupFailed = true
+        systemSetupStatus = L(message)
+    }
+
+    private func handleSetupScenePhase(_ phase: ScenePhase) {
+        guard phase == .background else { return }
+        setupGeneration &+= 1
+        initializingSystem = false
+        systemSetupFailed = false
+        systemSetupStatus = ""
     }
 
     private func fetchKernelcache() {

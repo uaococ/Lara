@@ -63,6 +63,7 @@
 "Run Exploit" = "运行漏洞利用";
 "Running kernel R/W self-test" = "正在运行内核读写自检";
 "Sandbox is ready." = "沙盒已就绪。";
+"Sandbox escape failed. Check the log." = "沙盒逃逸失败。请查看日志。";
 "Sandbox Token" = "沙盒令牌";
 "Scanning installed apps…" = "正在扫描已安装的应用…";
 "Setting up socket carrier" = "正在设置 socket 载体";
@@ -73,6 +74,7 @@
 "Slide pinned 0x%llx" = "已固定 Slide：0x%llx";
 "Starting exploit" = "正在启动漏洞利用";
 "Status" = "状态";
+"System initialization completed." = "系统初始化完成。";
 "Tap Refresh to read OTA daemon state." = "点击“刷新状态”读取 OTA 守护进程状态。";
 "Token" = "令牌";
 "Token copied." = "令牌已复制。";
@@ -80,7 +82,9 @@
 "Token issuance failed. Check the log." = "令牌签发失败。请查看日志。";
 "Unsupported device or iOS build: no signed profile available" = "不支持的设备或 iOS 版本：没有可用的已签名配置";
 "Verified %d of %d app(s); %d operation error(s)." = "已验证 %d/%d 个应用；操作错误 %d 次。";
+"VFS initialization failed. Check the log." = "VFS 初始化失败。请查看日志。";
 "Walking kernel process list" = "正在遍历内核进程列表";
+"Run & Initialize System" = "启动并初始化系统";
 "%d of %d update daemons blocked." = "%d/%d 个更新守护进程已阻止。";
 "Modifies launchd's disabled.plist through lara's VFS primitive. Enabling also resets the OTA catalog preference and the MobileGestalt internal flags. Reboot to apply." = "通过 lara 的 VFS 原语修改 launchd 的 disabled.plist。启用时还会重置 OTA 目录偏好和 MobileGestalt 内部标记。重启后生效。";
 "read" = "只读";

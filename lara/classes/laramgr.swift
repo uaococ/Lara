@@ -37,11 +37,8 @@ final class laramgr: ObservableObject {
     private let cleanupQueue = DispatchQueue(label: "com.roooot.lara.cleanup")
     private var lifecycleGeneration: UInt64 = 0
     var lifecycleTeardownInFlight = false
-    var sceneIsActive = false
-    private var wasDsReadyBeforeLifecycle = false
     private var pendingTeardownReason: String?
     private var pendingTeardownCompletion: (() -> Void)?
-    private var pendingTeardownReinitAfter = true
     var respringInProgress = false
 
     static let shared = laramgr()
@@ -124,12 +121,9 @@ final class laramgr: ObservableObject {
 
                 if let reason = self.pendingTeardownReason {
                     let pendingCompletion = self.pendingTeardownCompletion
-                    let reinitAfter = self.pendingTeardownReinitAfter
                     self.pendingTeardownReason = nil
                     self.pendingTeardownCompletion = nil
-                    self.pendingTeardownReinitAfter = true
-                    self.performLifecycleTeardown(reason: reason, completion: pendingCompletion,
-                                                  reinitAfter: reinitAfter)
+                    self.performLifecycleTeardown(reason: reason, completion: pendingCompletion)
                 }
             }
         }
@@ -171,10 +165,10 @@ final class laramgr: ObservableObject {
                 self.showrespring = false
                 self.logmsg("(respring) overlay cleared")
             }
-        }, reinitAfter: false)
+        })
     }
 
-    func teardownForLifecycle(reason: String, completion: (() -> Void)? = nil, reinitAfter: Bool = true) {
+    func teardownForLifecycle(reason: String, completion: (() -> Void)? = nil) {
         print("[lifecycle] teardownForLifecycle reason=\(reason) inFlight=\(lifecycleTeardownInFlight) dsrunning=\(dsrunning) dsready=\(dsready)")
         fflush(stdout)
         if lifecycleTeardownInFlight {
@@ -185,25 +179,18 @@ final class laramgr: ObservableObject {
         if dsrunning {
             pendingTeardownReason = reason
             pendingTeardownCompletion = completion
-            pendingTeardownReinitAfter = reinitAfter
             ds_request_cancel()
             logmsg("lifecycle teardown deferred until exploit init exits (\(reason))")
             return
         }
-        performLifecycleTeardown(reason: reason, completion: completion, reinitAfter: reinitAfter)
+        performLifecycleTeardown(reason: reason, completion: completion)
     }
 
-    private func performLifecycleTeardown(reason: String, completion: (() -> Void)? = nil, reinitAfter: Bool = true) {
+    private func performLifecycleTeardown(reason: String, completion: (() -> Void)? = nil) {
         guard !lifecycleTeardownInFlight else { completion?(); return }
         lifecycleTeardownInFlight = true
         lifecycleGeneration &+= 1
         let generation = lifecycleGeneration
-        let hadDs = dsready || ds_is_ready()
-        if reinitAfter {
-            if hadDs { wasDsReadyBeforeLifecycle = true }
-        } else {
-            wasDsReadyBeforeLifecycle = false
-        }
 
         dsready = false
         dsrunning = false
@@ -213,8 +200,8 @@ final class laramgr: ObservableObject {
         vfsrunning = false
         sbxready = false
         sbxrunning = false
-        logmsg("lifecycle teardown (\(reason)): hadDs=\(hadDs)")
-        print("[lifecycle] async ds_fini begin reason=\(reason) hadDs=\(hadDs)")
+        logmsg("lifecycle teardown (\(reason))")
+        print("[lifecycle] async ds_fini begin reason=\(reason)")
         fflush(stdout)
 
         cleanupQueue.async { [weak self] in
@@ -224,7 +211,6 @@ final class laramgr: ObservableObject {
                 self.lifecycleTeardownInFlight = false
                 self.logmsg("lifecycle teardown done (\(reason))")
                 completion?()
-                if reinitAfter && self.sceneIsActive { self.maybeReinitAfterLifecycle() }
             }
         }
     }
@@ -245,25 +231,14 @@ final class laramgr: ObservableObject {
     }
 
     func handleSceneBecameActive() {
-        sceneIsActive = true
         if showrespring {
             showrespring = false
             logmsg("(respring) overlay cleared on foreground")
         }
-        maybeReinitAfterLifecycle()
     }
 
     func handleSceneResignedActive(reason: String) {
-        sceneIsActive = false
         teardownForLifecycle(reason: reason)
-    }
-
-    private func maybeReinitAfterLifecycle() {
-        guard sceneIsActive, !lifecycleTeardownInFlight, !dsrunning, !dsready,
-              wasDsReadyBeforeLifecycle else { return }
-        wasDsReadyBeforeLifecycle = false
-        logmsg("lifecycle foreground reinit (exploit only)")
-        run()
     }
 
     func vfsinit(completion: ((Bool) -> Void)? = nil) {

@@ -63,6 +63,7 @@
 "Run Exploit" = "Run Exploit";
 "Running kernel R/W self-test" = "Running kernel R/W self-test";
 "Sandbox is ready." = "Sandbox is ready.";
+"Sandbox escape failed. Check the log." = "Sandbox escape failed. Check the log.";
 "Sandbox Token" = "Sandbox Token";
 "Scanning installed apps…" = "Scanning installed apps…";
 "Setting up socket carrier" = "Setting up socket carrier";
@@ -73,6 +74,7 @@
 "Slide pinned 0x%llx" = "Slide pinned 0x%llx";
 "Starting exploit" = "Starting exploit";
 "Status" = "Status";
+"System initialization completed." = "System initialization completed.";
 "Tap Refresh to read OTA daemon state." = "Tap Refresh to read OTA daemon state.";
 "Token" = "Token";
 "Token copied." = "Token copied.";
@@ -80,7 +82,9 @@
 "Token issuance failed. Check the log." = "Token issuance failed. Check the log.";
 "Unsupported device or iOS build: no signed profile available" = "Unsupported device or iOS build: no signed profile available";
 "Verified %d of %d app(s); %d operation error(s)." = "Verified %d of %d app(s); %d operation error(s).";
+"VFS initialization failed. Check the log." = "VFS initialization failed. Check the log.";
 "Walking kernel process list" = "Walking kernel process list";
+"Run & Initialize System" = "Run & Initialize System";
 "%d of %d update daemons blocked." = "%d of %d update daemons blocked.";
 "Modifies launchd's disabled.plist through lara's VFS primitive. Enabling also resets the OTA catalog preference and the MobileGestalt internal flags. Reboot to apply." = "Modifies launchd's disabled.plist through lara's VFS primitive. Enabling also resets the OTA catalog preference and the MobileGestalt internal flags. Reboot to apply.";
 "read" = "read";
