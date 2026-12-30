@@ -100,7 +100,7 @@ final class SignedProfileProvider: Sendable {
     nonisolated private func installBundledProfile(machine: String, build: String) -> Bool {
         guard machine == "iPhone18,4", build == "24B156",
               let url = Bundle.main.url(forResource: "iPhone18,4-24B156.signed.v4",
-                                        withExtension: "json", subdirectory: "profiles"),
+                                        withExtension: "json"),
               let data = try? Data(contentsOf: url),
               verifySigned(data, machine: machine, build: build),
               writeCache(data, machine: machine, build: build) else {
