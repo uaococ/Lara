@@ -97,12 +97,6 @@ struct ContentView: View {
             }
             .disabled(!mgr.profileReady || initializingSystem || mgr.dsrunning || mgr.vfsrunning || mgr.sbxrunning || mgr.lifecycleTeardownInFlight || (mgr.dsready && mgr.vfsready && mgr.sbxready) || isdebugged())
 
-            if mgr.dsrunning {
-                Button("Cancel Exploit", role: .destructive) {
-                    mgr.cancelRun()
-                }
-            }
-
             if mgr.profileReady && !mgr.hasOffsets {
                 Button {
                     fetchKernelcache()

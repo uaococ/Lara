@@ -129,15 +129,6 @@ final class laramgr: ObservableObject {
         }
     }
 
-    func cancelRun() {
-        guard dsrunning else { return }
-        ds_request_cancel()
-        dsstatus = L("Cancelling...")
-        print("[run] cancel requested")
-        fflush(stdout)
-        logmsg("(ds) cancel requested")
-    }
-
     func logmsg(_ message: String) {
         DispatchQueue.main.async {
             self.log += message + "\n"
