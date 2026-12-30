@@ -67,11 +67,11 @@ jobs:
           RELEASE_TITLE: lara 1.0.29.1
           IPA_PATH: build/lara_v1.0.29.1.ipa
         run: |
-          if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
-            gh release edit "$VERSION_TAG" --title "$RELEASE_TITLE" --notes ""
-            gh release upload "$VERSION_TAG" "$IPA_PATH" --clobber
+          if gh release view "$VERSION_TAG" --repo uaococ/Lara >/dev/null 2>&1; then
+            gh release edit "$VERSION_TAG" --repo uaococ/Lara --title "$RELEASE_TITLE" --notes ""
+            gh release upload "$VERSION_TAG" "$IPA_PATH" --clobber --repo uaococ/Lara
           else
-            gh release create "$VERSION_TAG" "$IPA_PATH" \
+            gh release create "$VERSION_TAG" "$IPA_PATH" --repo uaococ/Lara \
               --target "$GITHUB_SHA" \
               --title "$RELEASE_TITLE" \
               --notes ""
