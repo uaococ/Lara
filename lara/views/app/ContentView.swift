@@ -18,30 +18,36 @@ struct ContentView: View {
         NavigationStack {
             List {
                 kernelReadWriteSection
-                Section("3-App Limit") {
+                Section {
                     NavigationLink {
                         AppsView()
                     } label: {
                         Label("Bypass 3 App Limit", systemImage: "app.badge")
+                            .foregroundStyle(.primary)
                     }
                 }
-                Section("OTA Updates") {
+                Section {
                     NavigationLink {
                         OTAExtrasView(mgr: mgr)
                     } label: {
                         Label("OTA Update Controls", systemImage: "icloud.slash")
+                            .foregroundStyle(.primary)
                     }
                 }
-                Section("Sandbox Token") {
+                Section {
                     NavigationLink {
                         SandboxTokenView()
                     } label: {
                         Label("Issue Sandbox Token", systemImage: "key.horizontal")
+                            .foregroundStyle(.primary)
                     }
                 }
                 Section {
-                    Button("Respring", systemImage: "arrow.clockwise") {
+                    Button {
                         mgr.respring()
+                    } label: {
+                        Label("Respring", systemImage: "arrow.clockwise")
+                            .foregroundStyle(.primary)
                     }
                     .disabled(mgr.respringInProgress || mgr.showrespring)
                 }
@@ -75,8 +81,15 @@ struct ContentView: View {
                         .foregroundStyle(.red)
                 }
             } label: {
-                Button("Run & Initialize System", systemImage: "bolt.fill") {
+                Button {
                     startSystemInitialization()
+                } label: {
+                    HStack(spacing: 8) {
+                        Image(systemName: "bolt.fill")
+                        Text("Run & Initialize System")
+                            .lineLimit(1)
+                            .minimumScaleFactor(0.8)
+                    }
                 }
                 .disabled(!mgr.profileReady || initializingSystem || mgr.dsrunning || mgr.vfsrunning || mgr.sbxrunning || mgr.lifecycleTeardownInFlight || (mgr.dsready && mgr.vfsready && mgr.sbxready) || isdebugged())
             }

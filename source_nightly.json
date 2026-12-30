@@ -1,27 +1,27 @@
 {
-  "name": "lara 1.0.29.1",
-  "subtitle": "lara-f2 minimal 1.0.29.1 · iPhone Air build 24B156",
+  "name": "lara 1.0.29.2",
+  "subtitle": "lara-f2 minimal 1.0.29.2 · iPhone Air build 24B156",
   "description": "",
   "iconURL": "https://raw.githubusercontent.com/uaococ/lara-f2/lara-f2-minimal-1.0.29.1/lara.png",
-  "website": "https://github.com/uaococ/lara-f2",
+  "website": "https://github.com/uaococ/Lara",
   "tintColor": "#4185A9",
   "featuredApps": [
     "com.roooot.lara"
   ],
   "apps": [
     {
-      "name": "lara (1.0.29.1)",
+      "name": "lara (1.0.29.2)",
       "bundleIdentifier": "com.roooot.lara",
       "developerName": "uaococ",
-      "subtitle": "Compact lara-f2 build 1.0.29.1 for iPhone Air (iPhone18,4), build 24B156.",
-      "localizedDescription": "Minimal fork based on Ping-2o/lara-f2 v1.0.29. Includes the signed iPhone18,4 / 24B156 profile.\nSource: https://github.com/uaococ/lara-f2",
+      "subtitle": "Compact lara-f2 build 1.0.29.2 for iPhone Air (iPhone18,4), build 24B156.",
+      "localizedDescription": "Minimal fork based on Ping-2o/lara-f2 v1.0.29. Includes the signed iPhone18,4 / 24B156 profile.\nSource: https://github.com/uaococ/Lara",
       "iconURL": "https://raw.githubusercontent.com/uaococ/lara-f2/lara-f2-minimal-1.0.29.1/lara.png",
       "tintColor": "#5CA399",
       "versions": [
         {
-          "version": "1.0.29.1",
-          "date": "2026-12-29",
-          "downloadURL": "https://github.com/uaococ/lara-f2/releases/download/v1.0.29.1/lara_v1.0.29.1.ipa",
+          "version": "1.0.29.2",
+          "date": "2026-12-30",
+          "downloadURL": "https://github.com/uaococ/Lara/releases/download/v1.0.29.2/lara_v1.0.29.2.ipa",
           "localizedDescription": "",
           "minOSVersion": "16.0"
         }

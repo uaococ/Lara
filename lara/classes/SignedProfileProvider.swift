@@ -136,7 +136,7 @@ final class SignedProfileProvider: Sendable {
         var request = URLRequest(url: url)
         request.timeoutInterval = requestTimeout
         request.cachePolicy = .reloadIgnoringLocalAndRemoteCacheData
-        request.setValue("lara/1.0.29.1", forHTTPHeaderField: "User-Agent")
+        request.setValue("lara/1.0.29.2", forHTTPHeaderField: "User-Agent")
 
         do {
             let (data, response) = try await URLSession.shared.data(for: request)
