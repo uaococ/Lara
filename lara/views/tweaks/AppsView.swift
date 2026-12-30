@@ -78,7 +78,12 @@ struct AppsView: View {
             records.append(scannedapp(id: path, name: name, bundleid: bundleID,
                                       bundlepath: path, bypassed: isBypassed(path)))
         }
-        return records.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
+        return records.sorted {
+            if $0.bypassed != $1.bypassed {
+                return !$0.bypassed
+            }
+            return $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
+        }
     }
 
     nonisolated private static func applyBypass(progress: @escaping (Int, Int) -> Void) -> AppBypassSummary {
@@ -127,6 +132,28 @@ struct AppsView: View {
 
     var body: some View {
         List {
+            Section {
+                Button {
+                    startBypass()
+                } label: {
+                    if bypassing {
+                        HStack {
+                            ProgressView()
+                            Text(progressText.isEmpty ? "Processing sideloaded apps…" : progressText)
+                            Spacer(minLength: 0)
+                        }
+                    } else {
+                        Text("Bypass 3 App Limit")
+                    }
+                }
+                .disabled(!mgr.sbxready || bypassing || scanning)
+            } footer: {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Needs to be reapplied every time you sideload a new app.")
+                    if !status.isEmpty { Text(status) }
+                }
+            }
+
             Section("Sideloaded Apps") {
                 if !mgr.sbxready {
                     Text("Initialize System before scanning installed apps.")
@@ -167,28 +194,6 @@ struct AppsView: View {
                             }
                         }
                     }
-                }
-            }
-
-            Section {
-                Button {
-                    startBypass()
-                } label: {
-                    if bypassing {
-                        HStack {
-                            ProgressView()
-                            Text(progressText.isEmpty ? "Processing sideloaded apps…" : progressText)
-                            Spacer(minLength: 0)
-                        }
-                    } else {
-                        Text("Bypass 3 App Limit")
-                    }
-                }
-                .disabled(!mgr.sbxready || bypassing || scanning)
-            } footer: {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Needs to be reapplied every time you sideload a new app.")
-                    if !status.isEmpty { Text(status) }
                 }
             }
         }

@@ -31,6 +31,10 @@ struct OTAExtrasView: View {
         "com.apple.mobile.NRDUpdated"
     ]
 
+    private var allDaemonsBlocked: Bool {
+        daemonStates.count == daemonLabels.count && daemonStates.allSatisfy { $0.1 }
+    }
+
     var body: some View {
         List {
             Section(header: HeaderLabel(text: L("Status"), icon: "icloud.slash")) {
@@ -63,7 +67,7 @@ struct OTAExtrasView: View {
                 } label: {
                     Label(L("Disable OTA Updates"), systemImage: "nosign")
                 }
-                .disabled(working || !mgr.vfsready)
+                .disabled(working || !mgr.vfsready || allDaemonsBlocked)
                 Button {
                     setOTA(disabled: false)
                 } label: {

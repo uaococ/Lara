@@ -3,10 +3,16 @@ import SwiftUI
 struct SandboxTokenView: View {
     @EnvironmentObject private var mgr: laramgr
     @AppStorage("lara.sbx.issuedToken") private var token: String = ""
+    @AppStorage("lara.sbx.issuedTokenUptime") private var tokenIssuedUptime: Double = 0
     @State private var status = ""
+    @State private var issuing = false
 
     private let tokenClass = "com.apple.app-sandbox.read-write"
     private let tokenPath = "/"
+
+    private var tokenIssuedThisBoot: Bool {
+        !token.isEmpty && (tokenIssuedUptime == 0 || tokenIssuedUptime <= ProcessInfo.processInfo.systemUptime)
+    }
 
     var body: some View {
         List {
@@ -39,14 +45,9 @@ struct SandboxTokenView: View {
                 }
 
                 Button("Issue Token", systemImage: "key.horizontal") {
-                    guard let issued = mgr.sbxissuetoken(extClass: tokenClass, path: tokenPath), !issued.isEmpty else {
-                        status = "Token issuance failed. Check the log."
-                        return
-                    }
-                    token = issued
-                    status = "Token issued for this boot."
+                    issueToken()
                 }
-                .disabled(!mgr.sbxready)
+                .disabled(!mgr.sbxready || issuing || tokenIssuedThisBoot)
             }
 
             if !status.isEmpty {
@@ -57,6 +58,38 @@ struct SandboxTokenView: View {
             }
         }
         .navigationTitle("Sandbox Token")
+        .onAppear(perform: reconcileTokenForCurrentBoot)
+    }
+
+    private func reconcileTokenForCurrentBoot() {
+        guard !token.isEmpty else {
+            tokenIssuedUptime = 0
+            return
+        }
+
+        let uptime = ProcessInfo.processInfo.systemUptime
+        if tokenIssuedUptime > uptime {
+            token = ""
+            tokenIssuedUptime = 0
+            status = ""
+        } else {
+            if tokenIssuedUptime == 0 { tokenIssuedUptime = uptime }
+            status = "Token issued for this boot."
+        }
+    }
+
+    private func issueToken() {
+        guard mgr.sbxready, !issuing, !tokenIssuedThisBoot else { return }
+        issuing = true
+        guard let issued = mgr.sbxissuetoken(extClass: tokenClass, path: tokenPath), !issued.isEmpty else {
+            issuing = false
+            status = "Token issuance failed. Check the log."
+            return
+        }
+        token = issued
+        tokenIssuedUptime = ProcessInfo.processInfo.systemUptime
+        issuing = false
+        status = "Token issued for this boot."
     }
 
     private func copyToken() {
