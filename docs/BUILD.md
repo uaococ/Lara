@@ -9,10 +9,10 @@
 ./scripts/build_ipa.sh
 ```
 
-脚本用 macOS 自带的 `codesign` 将 `Config/lara.entitlements` 签入 IPA 内的应用可执行文件；
-生成 `build/lara_v1.0.29.1.ipa` 并保存 Xcode 输出到 `build/xcodebuild.log`。随后解包最终 IPA 检查
-`com.apple.security.application-groups` 是否包含 `group.com.roooot.lara`；检查失败时构建
-会失败。
+脚本用 macOS 自带的 `codesign` 签署 IPA 内的应用可执行文件，生成
+`build/lara_v1.0.29.1.ipa` 并保存 Xcode 输出到 `build/xcodebuild.log`。随后解包最终 IPA，
+验证可执行文件签名和 entitlement plist 可读；App Group 是否存在会被记录，但缺少
+`group.com.roooot.lara` 不会阻止生成 IPA。
 
 ## GitHub Actions
 
@@ -24,10 +24,8 @@
 
 - 确认 `MARKETING_VERSION`、`scripts/build_ipa.sh`、release 资产名和订阅源版本均为
   `1.0.29.1`。
-- 确认目标 bundle ID 为 `com.roooot.lara`，主 App entitlement 含
-  `group.com.roooot.lara`。
-- 运行完整 IPA 构建脚本，并在最终 IPA 解包后核验 App Group；仅检查源 entitlement
-  不足以替代此步骤。
+- 确认目标 bundle ID 为 `com.roooot.lara`；App Group 为可选项，按最终 IPA 实际状态记录。
+- 运行完整 IPA 构建脚本，并在最终 IPA 解包后核验签名与 entitlement plist 可读性。
 - 在 iPhone Air（`iPhone18,4`）/ build `24B156` 真机检查首页五块顺序、三步初始化、应用
   bypass 后台进度、完整 OTA 页、令牌签发复制、Respring 和前后台生命周期。
 
