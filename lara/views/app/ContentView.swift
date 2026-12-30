@@ -6,6 +6,8 @@
 import SwiftUI
 
 struct ContentView: View {
+    private enum SetupStage { case idle, exploit, vfs, sandbox, complete }
+
     @EnvironmentObject private var mgr: laramgr
     @Environment(\.scenePhase) private var scenePhase
     @State private var fetchingKernelcache = false
@@ -13,6 +15,7 @@ struct ContentView: View {
     @State private var systemSetupStatus = ""
     @State private var systemSetupFailed = false
     @State private var setupGeneration = 0
+    @State private var setupStage: SetupStage = .idle
 
     var body: some View {
         NavigationStack {
@@ -52,9 +55,26 @@ struct ContentView: View {
                     .disabled(mgr.respringInProgress || mgr.showrespring)
                 }
             }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                Text("\(appDisplayName) · \(appVersion)")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .center)
+                    .padding(.vertical, 10)
+            }
             .navigationTitle("lara")
             .onChange(of: scenePhase, perform: handleSetupScenePhase)
         }
+    }
+
+    private var appDisplayName: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
+            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
+            ?? "lara"
+    }
+
+    private var appVersion: String {
+        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     private var kernelReadWriteSection: some View {
@@ -70,35 +90,12 @@ struct ContentView: View {
                     .foregroundStyle(.orange)
             }
 
-            LabeledContent {
-                if mgr.dsready && mgr.vfsready && mgr.sbxready {
-                    Image(systemName: "checkmark.circle.fill")
-                        .foregroundStyle(.green)
-                } else if initializingSystem || mgr.dsrunning || mgr.vfsrunning || mgr.sbxrunning {
-                    ProgressView()
-                } else if systemSetupFailed || (mgr.dsattempted && mgr.dsfailed) || (mgr.vfsattempted && mgr.vfsfailed) || (mgr.sbxattempted && mgr.sbxfailed) {
-                    Image(systemName: "xmark.circle.fill")
-                        .foregroundStyle(.red)
-                }
+            Button {
+                startSystemInitialization()
             } label: {
-                Button {
-                    startSystemInitialization()
-                } label: {
-                    HStack(spacing: 8) {
-                        Image(systemName: "bolt.fill")
-                        Text("Run & Initialize System")
-                            .lineLimit(1)
-                            .minimumScaleFactor(0.8)
-                    }
-                }
-                .disabled(!mgr.profileReady || initializingSystem || mgr.dsrunning || mgr.vfsrunning || mgr.sbxrunning || mgr.lifecycleTeardownInFlight || (mgr.dsready && mgr.vfsready && mgr.sbxready) || isdebugged())
+                systemSetupButtonLabel
             }
-
-            if !systemSetupStatus.isEmpty {
-                Text(systemSetupStatus)
-                    .font(.footnote)
-                    .foregroundStyle(systemSetupFailed ? .red : .secondary)
-            }
+            .disabled(!mgr.profileReady || initializingSystem || mgr.dsrunning || mgr.vfsrunning || mgr.sbxrunning || mgr.lifecycleTeardownInFlight || (mgr.dsready && mgr.vfsready && mgr.sbxready) || isdebugged())
 
             if mgr.dsrunning {
                 Button("Cancel Exploit", role: .destructive) {
@@ -122,11 +119,74 @@ struct ContentView: View {
                 }
                 .disabled(fetchingKernelcache || !mgr.dsready)
             }
-        } header: {
-            Text("Kernel Read Write")
         } footer: {
             if isdebugged() {
                 Text("Not available while a debugger is attached.")
+            }
+        }
+    }
+
+    private var isSystemSetupRunning: Bool {
+        initializingSystem || mgr.dsrunning || mgr.vfsrunning || mgr.sbxrunning
+    }
+
+    private var isSystemSetupComplete: Bool {
+        setupStage == .complete || (mgr.dsready && mgr.vfsready && mgr.sbxready)
+    }
+
+    private var systemSetupButtonTitle: String {
+        if !systemSetupStatus.isEmpty { return systemSetupStatus }
+        if mgr.sbxrunning { return L("Escaping sandbox…") }
+        if mgr.vfsrunning { return L("Initializing VFS…") }
+        if mgr.dsrunning { return L("Starting exploit") }
+        return isSystemSetupComplete ? L("System initialization completed.") : L("Run & Initialize System")
+    }
+
+    private var overallSystemSetupProgress: Double {
+        if isSystemSetupComplete { return 1 }
+        if mgr.sbxrunning || setupStage == .sandbox { return 2.0 / 3.0 }
+        if mgr.vfsrunning || setupStage == .vfs {
+            return (1.0 + normalizedProgress(mgr.vfsprogress)) / 3.0
+        }
+        if mgr.dsrunning || setupStage == .exploit {
+            return normalizedProgress(mgr.dsprogress) / 3.0
+        }
+        return 0
+    }
+
+    private func normalizedProgress(_ progress: Double) -> Double {
+        guard progress.isFinite else { return 0 }
+        return min(max(progress, 0), 1)
+    }
+
+    private var systemSetupButtonLabel: some View {
+        HStack(spacing: 8) {
+            if isSystemSetupRunning {
+                ProgressView()
+                    .controlSize(.small)
+                    .tint(.blue)
+            } else if systemSetupFailed {
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(.red)
+            } else if isSystemSetupComplete {
+                Image(systemName: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+            } else {
+                Image(systemName: "bolt.fill")
+                    .foregroundStyle(.blue)
+            }
+
+            Text(systemSetupButtonTitle)
+                .foregroundStyle(systemSetupFailed ? Color.red : (isSystemSetupRunning || isSystemSetupComplete ? Color.primary : Color.blue))
+                .lineLimit(1)
+                .minimumScaleFactor(0.65)
+
+            Spacer(minLength: 8)
+
+            if isSystemSetupRunning || systemSetupFailed || isSystemSetupComplete {
+                Text("\(Int((overallSystemSetupProgress * 100).rounded()))%")
+                    .monospacedDigit()
+                    .foregroundStyle(.primary)
             }
         }
     }
@@ -138,6 +198,7 @@ struct ContentView: View {
         initializingSystem = true
         systemSetupFailed = false
         systemSetupStatus = ""
+        setupStage = mgr.dsready ? .vfs : .exploit
 
         guard mgr.dsready else {
             systemSetupStatus = L("Starting exploit")
@@ -158,7 +219,9 @@ struct ContentView: View {
 
     private func initializeVFS(generation: Int) {
         guard generation == setupGeneration else { return }
+        setupStage = .vfs
         guard !mgr.vfsready else {
+            setupStage = .sandbox
             escapeSandbox(generation: generation)
             return
         }
@@ -180,6 +243,7 @@ struct ContentView: View {
 
     private func escapeSandbox(generation: Int) {
         guard generation == setupGeneration else { return }
+        setupStage = .sandbox
         guard !mgr.sbxready else {
             finishSystemInitialization()
             return
@@ -203,6 +267,7 @@ struct ContentView: View {
     private func finishSystemInitialization() {
         initializingSystem = false
         systemSetupFailed = false
+        setupStage = .complete
         systemSetupStatus = L("System initialization completed.")
     }
 
@@ -217,6 +282,7 @@ struct ContentView: View {
         setupGeneration &+= 1
         initializingSystem = false
         systemSetupFailed = false
+        setupStage = .idle
         systemSetupStatus = ""
     }
 
