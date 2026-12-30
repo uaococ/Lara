@@ -41,26 +41,8 @@ jobs:
             build/lara_v1.0.29.3.ipa
             build/xcodebuild.log
 
-      - name: upload release artifact
-        if: github.event_name != 'pull_request'
-        uses: actions/upload-artifact@v4
-        with:
-          name: release-ipa
-          path: build/lara_v1.0.29.3.ipa
-
-  release:
-    if: github.event_name != 'pull_request'
-    needs: build
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: download ipa
-        uses: actions/download-artifact@v4
-        with:
-          name: release-ipa
-          path: build/
-
       - name: publish release with blank notes
+        if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           VERSION_TAG: v1.0.29.3
