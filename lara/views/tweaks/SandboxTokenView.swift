@@ -1,9 +1,11 @@
 import SwiftUI
+import Darwin
 
 struct SandboxTokenView: View {
     @EnvironmentObject private var mgr: laramgr
     @AppStorage("lara.sbx.issuedToken") private var token: String = ""
     @AppStorage("lara.sbx.issuedTokenUptime") private var tokenIssuedUptime: Double = 0
+    @AppStorage("lara.sbx.issuedBootMarker") private var tokenIssuedBootMarker: Double = 0
     @State private var status = ""
     @State private var issuing = false
 
@@ -11,7 +13,20 @@ struct SandboxTokenView: View {
     private let tokenPath = "/"
 
     private var tokenIssuedThisBoot: Bool {
-        !token.isEmpty && (tokenIssuedUptime == 0 || tokenIssuedUptime <= ProcessInfo.processInfo.systemUptime)
+        guard !token.isEmpty else { return false }
+        if tokenIssuedBootMarker > 0 {
+            return abs(tokenIssuedBootMarker - currentBootMarker) < 1
+        }
+        return tokenIssuedUptime == 0 || tokenIssuedUptime <= ProcessInfo.processInfo.systemUptime
+    }
+
+    private var currentBootMarker: Double {
+        var bootTime = timeval()
+        var size = MemoryLayout<timeval>.size
+        if sysctlbyname("kern.boottime", &bootTime, &size, nil, 0) == 0 {
+            return Double(bootTime.tv_sec) + Double(bootTime.tv_usec) / 1_000_000
+        }
+        return Date().timeIntervalSince1970 - ProcessInfo.processInfo.systemUptime
     }
 
     var body: some View {
@@ -47,6 +62,7 @@ struct SandboxTokenView: View {
                 Button("Issue Token", systemImage: "key.horizontal") {
                     issueToken()
                 }
+                .foregroundStyle((!mgr.sbxready || issuing || tokenIssuedThisBoot) ? Color.secondary : Color.primary)
                 .disabled(!mgr.sbxready || issuing || tokenIssuedThisBoot)
             }
 
@@ -64,16 +80,24 @@ struct SandboxTokenView: View {
     private func reconcileTokenForCurrentBoot() {
         guard !token.isEmpty else {
             tokenIssuedUptime = 0
+            tokenIssuedBootMarker = 0
             return
         }
 
         let uptime = ProcessInfo.processInfo.systemUptime
-        if tokenIssuedUptime > uptime {
+        if tokenIssuedBootMarker > 0 && abs(tokenIssuedBootMarker - currentBootMarker) >= 1 {
             token = ""
             tokenIssuedUptime = 0
+            tokenIssuedBootMarker = 0
+            status = ""
+        } else if tokenIssuedBootMarker == 0 && tokenIssuedUptime > uptime {
+            token = ""
+            tokenIssuedUptime = 0
+            tokenIssuedBootMarker = 0
             status = ""
         } else {
             if tokenIssuedUptime == 0 { tokenIssuedUptime = uptime }
+            if tokenIssuedBootMarker == 0 { tokenIssuedBootMarker = currentBootMarker }
             status = "Token issued for this boot."
         }
     }
@@ -88,6 +112,7 @@ struct SandboxTokenView: View {
         }
         token = issued
         tokenIssuedUptime = ProcessInfo.processInfo.systemUptime
+        tokenIssuedBootMarker = currentBootMarker
         issuing = false
         status = "Token issued for this boot."
     }

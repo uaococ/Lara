@@ -54,6 +54,7 @@
 "Processing %d of %d…" = "正在处理第 %d / %d 个…";
 "Processing sideloaded apps…" = "正在处理侧载应用…";
 "Refresh State" = "刷新状态";
+"Refreshing OTA status…" = "正在刷新 OTA 状态…";
 "Respring" = "注销（Respring）";
 "Result" = "结果";
 "Retry Exploit" = "重试漏洞利用";

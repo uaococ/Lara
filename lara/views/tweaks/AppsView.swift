@@ -184,9 +184,13 @@ struct AppsView: View {
                             VStack(alignment: .leading) {
                                 Text(app.name).font(.headline)
                                 Text(app.bundleid)
-                                    .font(.subheadline)
+                                    .font(.footnote)
                                     .foregroundStyle(.secondary)
+                                    .lineLimit(1)
+                                    .minimumScaleFactor(0.45)
+                                    .allowsTightening(true)
                             }
+                            .layoutPriority(1)
                             Spacer()
                             if app.bypassed {
                                 Image(systemName: "checkmark.circle.fill")

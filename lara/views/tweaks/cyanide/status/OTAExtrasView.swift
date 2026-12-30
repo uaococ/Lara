@@ -17,11 +17,20 @@ private struct OTACleanupPlan: Sendable {
     let ok: Bool
 }
 
+private struct OTADaemonState: Identifiable {
+    let label: String
+    let blocked: Bool
+
+    var id: String { label }
+}
+
 struct OTAExtrasView: View {
     @ObservedObject var mgr: laramgr
     @State private var status = ""
     @State private var working = false
-    @State private var daemonStates: [(String, Bool)] = []
+    @State private var refreshing = false
+    @State private var refreshFailed = false
+    @State private var daemonStates: [OTADaemonState] = []
 
     private let plistPath = "/private/var/db/com.apple.xpc.launchd/disabled.plist"
     private let daemonLabels = [
@@ -32,7 +41,7 @@ struct OTAExtrasView: View {
     ]
 
     private var allDaemonsBlocked: Bool {
-        daemonStates.count == daemonLabels.count && daemonStates.allSatisfy { $0.1 }
+        daemonStates.count == daemonLabels.count && daemonStates.allSatisfy { $0.blocked }
     }
 
     var body: some View {
@@ -41,23 +50,30 @@ struct OTAExtrasView: View {
                 if daemonStates.isEmpty {
                     Text(L("Tap Refresh to read OTA daemon state.")).foregroundColor(.secondary)
                 } else {
-                    ForEach(daemonStates, id: \.0) { item in
+                    ForEach(daemonStates) { item in
                         HStack {
-                            Text(item.0).font(.caption)
+                            Text(item.label).font(.caption)
                             Spacer()
-                            Image(systemName: item.1 ? "checkmark.circle.fill" : "xmark.circle")
-                                .foregroundColor(item.1 ? .red : .secondary)
+                            Image(systemName: item.blocked ? "checkmark.circle.fill" : "xmark.circle")
+                                .foregroundColor(item.blocked ? .red : .secondary)
                         }
                     }
                 }
                 Button {
                     refresh()
                 } label: {
-                    Label(L("Refresh State"), systemImage: "arrow.clockwise")
+                    if refreshing {
+                        HStack(spacing: 8) {
+                            ProgressView().controlSize(.small)
+                            Text(L("Refreshing OTA status…"))
+                        }
+                    } else {
+                        Label(L("Refresh State"), systemImage: "arrow.clockwise")
+                    }
                 }
-                .disabled(!mgr.sbxready && !mgr.vfsready)
+                .disabled(refreshing || working || (!mgr.sbxready && !mgr.vfsready))
                 if !status.isEmpty {
-                    Text(status).font(.caption).foregroundColor(.secondary)
+                    Text(status).font(.caption).foregroundColor(refreshFailed ? .red : .secondary)
                 }
             }
 
@@ -66,14 +82,15 @@ struct OTAExtrasView: View {
                     setOTA(disabled: true)
                 } label: {
                     Label(L("Disable OTA Updates"), systemImage: "nosign")
+                        .foregroundStyle(allDaemonsBlocked ? Color.secondary : Color.primary)
                 }
-                .disabled(working || !mgr.vfsready || allDaemonsBlocked)
+                .disabled(working || refreshing || !mgr.vfsready || allDaemonsBlocked)
                 Button {
                     setOTA(disabled: false)
                 } label: {
                     Label(L("Enable OTA Updates + Cleanup"), systemImage: "checkmark.circle")
                 }
-                .disabled(working || !mgr.vfsready || !mgr.sbxready)
+                .disabled(working || refreshing || !mgr.vfsready || !mgr.sbxready)
                 if !mgr.sbxready {
                     Text(L("Initialize System before enabling OTA with cleanup."))
                         .font(.caption)
@@ -89,23 +106,59 @@ struct OTAExtrasView: View {
         .onAppear { refresh() }
     }
 
-    private func readPlistData(_ path: String) -> Data? {
-        if let data = try? Data(contentsOf: URL(fileURLWithPath: path)) { return data }
-        if mgr.vfsready { return mgr.vfsread(path: path, maxSize: 2 * 1024 * 1024) }
-        return nil
+    private func refresh(completionStatus: String? = nil) {
+        guard !refreshing else { return }
+        refreshing = true
+        refreshFailed = false
+        status = L("Refreshing OTA status…")
+        let path = plistPath
+        let labels = daemonLabels
+        let vfsReady = mgr.vfsready
+
+        Task { @MainActor in
+            let snapshot = await Task.detached(priority: .userInitiated) {
+                Self.readStatusSnapshot(path: path, labels: labels, vfsReady: vfsReady)
+            }.value
+
+            refreshing = false
+            guard let snapshot else {
+                daemonStates = []
+                refreshFailed = true
+                status = L("Could not read disabled.plist.")
+                return
+            }
+
+            daemonStates = labels.map { OTADaemonState(label: $0, blocked: snapshot[$0] ?? false) }
+            refreshFailed = false
+            if let completionStatus {
+                status = L(completionStatus)
+            } else {
+                let blocked = daemonStates.filter { $0.blocked }.count
+                status = LF("%d of %d update daemons blocked.", blocked, labels.count)
+            }
+        }
     }
 
-    private func refresh() {
-        guard let data = readPlistData(plistPath),
+    nonisolated private static func readStatusSnapshot(path: String, labels: [String],
+                                                       vfsReady: Bool) -> [String: Bool]? {
+        let data = (try? Data(contentsOf: URL(fileURLWithPath: path))) ?? readVFSData(path: path, ready: vfsReady)
+        guard let data,
               let object = try? PropertyListSerialization.propertyList(from: data, options: [], format: nil),
               let plist = object as? [String: Any] else {
-            daemonStates = daemonLabels.map { ($0, false) }
-            status = L("Could not read disabled.plist.")
-            return
+            return nil
         }
-        daemonStates = daemonLabels.map { ($0, (plist[$0] as? Bool) == true) }
-        let blocked = daemonStates.filter { $0.1 }.count
-        status = LF("%d of %d update daemons blocked.", blocked, daemonLabels.count)
+        return Dictionary(uniqueKeysWithValues: labels.map { ($0, (plist[$0] as? Bool) == true) })
+    }
+
+    nonisolated private static func readVFSData(path: String, ready: Bool) -> Data? {
+        guard ready else { return nil }
+        let size = vfs_filesize(path)
+        guard size > 0 else { return nil }
+        let count = min(Int(size), 2 * 1024 * 1024)
+        var buffer = [UInt8](repeating: 0, count: count)
+        let readCount = vfs_read(path, &buffer, count, 0)
+        guard readCount > 0 else { return nil }
+        return Data(buffer.prefix(Int(readCount)))
     }
 
     private func setOTA(disabled: Bool) {
@@ -141,8 +194,7 @@ struct OTAExtrasView: View {
             }
 
             working = false
-            refresh()
-            status = ok ? L("Done. Reboot to apply.") : L("Operation failed. Check the log.")
+            refresh(completionStatus: ok ? "Done. Reboot to apply." : "Operation failed. Check the log.")
             mgr.logmsg("[OTA] \(disabled ? "disable" : "enable") ok=\(ok)")
         }
     }

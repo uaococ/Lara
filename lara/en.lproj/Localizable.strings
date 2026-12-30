@@ -54,6 +54,7 @@
 "Processing %d of %d…" = "Processing %d of %d…";
 "Processing sideloaded apps…" = "Processing sideloaded apps…";
 "Refresh State" = "Refresh State";
+"Refreshing OTA status…" = "Refreshing OTA status…";
 "Respring" = "Respring";
 "Result" = "Result";
 "Retry Exploit" = "Retry Exploit";
