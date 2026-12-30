@@ -27,9 +27,6 @@ jobs:
       - name: show xcode version
         run: xcodebuild -version
 
-      - name: install ldid
-        run: brew install ldid
-
       - name: build and verify ipa
         run: |
           chmod +x scripts/build_ipa.sh

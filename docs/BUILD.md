@@ -2,16 +2,15 @@
 
 ## 构建要求
 
-需要 macOS、Xcode 和 iOS SDK；构建脚本还需要 `ldid`（可用 Homebrew 安装）。目标为
+需要 macOS、Xcode 和 iOS SDK。目标为
 `com.roooot.lara`，最低部署版本 iOS 16.0，营销版本 `1.0.29.1`，build number `31`。
 
 ```bash
-brew install ldid
 ./scripts/build_ipa.sh
 ```
 
-脚本生成 `build/lara_v1.0.29.1.ipa`，并保存 Xcode 输出到 `build/xcodebuild.log`。脚本
-会将 `Config/lara.entitlements` 签入 IPA 内的应用可执行文件，然后解包最终 IPA 检查
+脚本用 macOS 自带的 `codesign` 将 `Config/lara.entitlements` 签入 IPA 内的应用可执行文件；
+生成 `build/lara_v1.0.29.1.ipa` 并保存 Xcode 输出到 `build/xcodebuild.log`。随后解包最终 IPA 检查
 `com.apple.security.application-groups` 是否包含 `group.com.roooot.lara`；检查失败时构建
 会失败。
 
