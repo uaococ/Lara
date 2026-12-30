@@ -43,6 +43,9 @@ struct lara: App {
                     offsets_init()
                     init_offsets()
                 }
+                if profileAvailable {
+                    _ = installBundledKernelcacheIfNeeded()
+                }
                 return profileAvailable && resolve_cached_kernelcache_offsets()
             }.value
 

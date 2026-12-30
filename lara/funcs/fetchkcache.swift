@@ -17,6 +17,43 @@ func larakcpath() -> String? {
     return docs.appendingPathComponent("kernelcache").path
 }
 
+func installBundledKernelcacheIfNeeded() -> Bool {
+    let machine = String(cString: lara_profile_current_machine())
+    let build = String(cString: lara_profile_current_build())
+    guard machine == "iPhone18,4", build == "24B156" else { return false }
+
+    guard let source = Bundle.main.url(forResource: "kernelcache", withExtension: "bin"),
+          let outpath = larakcpath() else {
+        globallogger.log("(fetchkcache) bundled kernelcache or Documents path missing")
+        return false
+    }
+
+    let outputURL = URL(fileURLWithPath: outpath)
+    let fm = FileManager.default
+    let markerKey = "lara.bundled.kernelcache.sha256"
+    let bundledHash = "23b8e35806511136f335934ec1c8dbe2d029c84457ac9a1a17b83caf0d271425"
+    if fm.fileExists(atPath: outpath), UserDefaults.standard.string(forKey: markerKey) == bundledHash {
+        if let handle = try? FileHandle(forReadingFrom: outputURL) {
+            let magic = handle.readData(ofLength: 2)
+            try? handle.close()
+            if magic.count == 2, magic[0] == 0x30, magic[1] == 0x84 { return true }
+        }
+    }
+    if fm.fileExists(atPath: outpath) {
+        try? fm.removeItem(at: outputURL)
+    }
+
+    do {
+        try fm.copyItem(at: source, to: outputURL)
+        UserDefaults.standard.set(bundledHash, forKey: markerKey)
+        globallogger.log("(fetchkcache) bundled kernelcache installed in Documents")
+        return true
+    } catch {
+        globallogger.log("(fetchkcache) bundled kernelcache copy failed: \(error.localizedDescription)")
+        return false
+    }
+}
+
 func fetchkcache() -> Bool {
     guard ds_is_ready(),
           ds_get_our_proc() != 0,
