@@ -39,7 +39,7 @@ if ! command -v ldid >/dev/null 2>&1; then
   echo "ERROR: ldid not installed. Install with: brew install ldid" >&2
   exit 1
 fi
-ldid -SConfig/lara.entitlements "$PWD/build/Payload/lara.app/lara"
+ldid -Cadhoc -SConfig/lara.entitlements "$PWD/build/Payload/lara.app/lara"
 
 IPA_PATH="$PWD/build/${IPA_NAME}"
 (cd "$PWD/build" && /usr/bin/zip -qry "$IPA_NAME" Payload)
@@ -51,8 +51,16 @@ rm -rf "$VERIFY_DIR"
 mkdir -p "$VERIFY_DIR"
 /usr/bin/unzip -q "$IPA_PATH" -d "$VERIFY_DIR"
 APP_BINARY="$VERIFY_DIR/Payload/lara.app/lara"
-if ! ldid -e "$APP_BINARY" > "$ENTITLEMENTS_PATH" 2>/dev/null || [ ! -s "$ENTITLEMENTS_PATH" ]; then
-  codesign -d --entitlements :- "$APP_BINARY" > "$ENTITLEMENTS_PATH" 2>/dev/null
+CODESIGN_LOG_PATH="$PWD/build/codesign-entitlements.log"
+if ! codesign -d --entitlements :- "$APP_BINARY" > "$ENTITLEMENTS_PATH" 2> "$CODESIGN_LOG_PATH"; then
+  echo "ERROR: Apple codesign could not extract entitlements from the final IPA" >&2
+  cat "$CODESIGN_LOG_PATH" >&2
+  exit 1
+fi
+if [ ! -s "$ENTITLEMENTS_PATH" ]; then
+  echo "ERROR: Apple codesign returned empty entitlements for the final IPA" >&2
+  cat "$CODESIGN_LOG_PATH" >&2
+  exit 1
 fi
 plutil -lint "$ENTITLEMENTS_PATH"
 APP_GROUPS=$(/usr/libexec/PlistBuddy -c 'Print :com.apple.security.application-groups' "$ENTITLEMENTS_PATH")
