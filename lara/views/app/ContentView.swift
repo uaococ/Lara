@@ -79,13 +79,7 @@ struct ContentView: View {
 
     private var kernelReadWriteSection: some View {
         Section {
-            if !mgr.profileReady {
-                HStack {
-                    Text("Loading signed device profile…")
-                    Spacer()
-                    ProgressView()
-                }
-            } else if !mgr.hasOffsets {
+            if mgr.profileReady && !mgr.hasOffsets {
                 Label("Kernelcache offsets are missing.", systemImage: "exclamationmark.triangle.fill")
                     .foregroundStyle(.orange)
             }

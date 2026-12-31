@@ -36,18 +36,18 @@ jobs:
         if: github.event_name == 'pull_request'
         uses: actions/upload-artifact@v4
         with:
-          name: lara_v1.0.29.5
+          name: lara_v1.0.29.6
           path: |
-            build/lara_v1.0.29.5.ipa
+            build/lara_v1.0.29.6.ipa
             build/xcodebuild.log
 
       - name: publish release with blank notes
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_TAG: v1.0.29.5
-          RELEASE_TITLE: lara 1.0.29.5
-          IPA_PATH: build/lara_v1.0.29.5.ipa
+          VERSION_TAG: v1.0.29.6
+          RELEASE_TITLE: lara 1.0.29.6
+          IPA_PATH: build/lara_v1.0.29.6.ipa
         run: |
           if gh release view "$VERSION_TAG" --repo uaococ/Lara >/dev/null 2>&1; then
             gh release edit "$VERSION_TAG" --repo uaococ/Lara --title "$RELEASE_TITLE" --notes ""
