@@ -24,6 +24,8 @@
 "Grooming leak memory" = "正在整理泄漏内存";
 "Grooming leak memory: %d MB held" = "正在整理泄漏内存：已占用 %d MB";
 "Initialize System" = "初始化系统";
+"Initialize System before performing OTA operations." = "请先初始化系统，再执行 OTA 操作。";
+"Initialize System before reading OTA status." = "请先初始化系统，再读取 OTA 状态。";
 "Initialize System before issuing a token." = "请先初始化系统，再签发令牌。";
 "Initialize System before scanning installed apps." = "请先初始化系统，再扫描已安装的应用。";
 "Initialize System before enabling OTA with cleanup." = "请先初始化系统，再启用 OTA 并执行清理。";

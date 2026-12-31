@@ -47,33 +47,38 @@ struct OTAExtrasView: View {
     var body: some View {
         List {
             Section(header: HeaderLabel(text: L("Status"), icon: "icloud.slash")) {
-                if daemonStates.isEmpty {
-                    Text(L("Tap Refresh to read OTA daemon state.")).foregroundColor(.secondary)
+                if !mgr.sbxready {
+                    Text(L("Initialize System before reading OTA status."))
+                        .foregroundStyle(.secondary)
                 } else {
-                    ForEach(daemonStates) { item in
-                        HStack {
-                            Text(item.label).font(.caption)
-                            Spacer()
-                            Image(systemName: item.blocked ? "checkmark.circle.fill" : "xmark.circle")
-                                .foregroundColor(item.blocked ? .red : .secondary)
-                        }
-                    }
-                }
-                Button {
-                    refresh()
-                } label: {
-                    if refreshing {
-                        HStack(spacing: 8) {
-                            ProgressView().controlSize(.small)
-                            Text(L("Refreshing OTA status…"))
-                        }
+                    if daemonStates.isEmpty {
+                        Text(L("Tap Refresh to read OTA daemon state.")).foregroundColor(.secondary)
                     } else {
-                        Label(L("Refresh State"), systemImage: "arrow.clockwise")
+                        ForEach(daemonStates) { item in
+                            HStack {
+                                Text(item.label).font(.caption)
+                                Spacer()
+                                Image(systemName: item.blocked ? "checkmark.circle.fill" : "xmark.circle")
+                                    .foregroundColor(item.blocked ? .red : .secondary)
+                            }
+                        }
                     }
-                }
-                .disabled(refreshing || working || (!mgr.sbxready && !mgr.vfsready))
-                if !status.isEmpty {
-                    Text(status).font(.caption).foregroundColor(refreshFailed ? .red : .secondary)
+                    Button {
+                        refresh()
+                    } label: {
+                        if refreshing {
+                            HStack(spacing: 8) {
+                                ProgressView().controlSize(.small)
+                                Text(L("Refreshing OTA status…"))
+                            }
+                        } else {
+                            Label(L("Refresh State"), systemImage: "arrow.clockwise")
+                        }
+                    }
+                    .disabled(refreshing || working || !mgr.vfsready)
+                    if !status.isEmpty {
+                        Text(status).font(.caption).foregroundColor(refreshFailed ? .red : .secondary)
+                    }
                 }
             }
 
@@ -82,17 +87,18 @@ struct OTAExtrasView: View {
                     setOTA(disabled: true)
                 } label: {
                     Label(L("Disable OTA Updates"), systemImage: "nosign")
-                        .foregroundStyle(allDaemonsBlocked ? Color.secondary : Color.primary)
+                        .foregroundStyle((!mgr.sbxready || allDaemonsBlocked) ? Color.secondary : Color.primary)
                 }
-                .disabled(working || refreshing || !mgr.vfsready || allDaemonsBlocked)
+                .disabled(!mgr.sbxready || working || refreshing || !mgr.vfsready || allDaemonsBlocked)
                 Button {
                     setOTA(disabled: false)
                 } label: {
                     Label(L("Enable OTA Updates + Cleanup"), systemImage: "checkmark.circle")
+                        .foregroundStyle(mgr.sbxready ? Color.primary : Color.secondary)
                 }
-                .disabled(working || refreshing || !mgr.vfsready || !mgr.sbxready)
+                .disabled(!mgr.sbxready || working || refreshing || !mgr.vfsready)
                 if !mgr.sbxready {
-                    Text(L("Initialize System before enabling OTA with cleanup."))
+                    Text(L("Initialize System before performing OTA operations."))
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -104,10 +110,25 @@ struct OTAExtrasView: View {
         }
         .navigationTitle(L("OTA Updates"))
         .onAppear { refresh() }
+        .onChange(of: mgr.sbxready) { ready in
+            if ready {
+                refresh()
+            } else {
+                daemonStates = []
+                refreshFailed = false
+                status = ""
+            }
+        }
     }
 
     private func refresh(completionStatus: String? = nil) {
         guard !refreshing else { return }
+        guard mgr.sbxready else {
+            daemonStates = []
+            refreshFailed = false
+            status = L("Initialize System before reading OTA status.")
+            return
+        }
         refreshing = true
         refreshFailed = false
         status = L("Refreshing OTA status…")
@@ -162,8 +183,8 @@ struct OTAExtrasView: View {
     }
 
     private func setOTA(disabled: Bool) {
-        guard disabled || mgr.sbxready else {
-            status = L("Initialize System before enabling OTA with cleanup.")
+        guard mgr.sbxready else {
+            status = L("Initialize System before performing OTA operations.")
             return
         }
         working = true

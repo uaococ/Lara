@@ -24,6 +24,8 @@
 "Grooming leak memory" = "Grooming leak memory";
 "Grooming leak memory: %d MB held" = "Grooming leak memory: %d MB held";
 "Initialize System" = "Initialize System";
+"Initialize System before performing OTA operations." = "Initialize System before performing OTA operations.";
+"Initialize System before reading OTA status." = "Initialize System before reading OTA status.";
 "Initialize System before issuing a token." = "Initialize System before issuing a token.";
 "Initialize System before scanning installed apps." = "Initialize System before scanning installed apps.";
 "Initialize System before enabling OTA with cleanup." = "Initialize System before enabling OTA with cleanup.";
