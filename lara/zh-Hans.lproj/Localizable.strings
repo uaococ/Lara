@@ -1,5 +1,4 @@
 /* Simplified Chinese localization — active UI and kernel status strings. */
-"3-App Limit" = "突破 3 个应用限制";
 "Bypass 3 App Limit" = "突破 3 个应用限制";
 "Calibrating kernel base" = "正在校准内核基址";
 "Cancelled" = "已取消";
@@ -16,7 +15,6 @@
 "Initialize System before scanning installed apps." = "请先初始化系统，再扫描已安装的应用。";
 "Initializing VFS…" = "正在初始化 VFS…";
 "Kernel R/W ready" = "内核读写已就绪";
-"Kernel Read Write" = "内核读写";
 "Kernelcache offsets are missing." = "缺少 Kernelcache 偏移量。";
 "lara" = "lara";
 "Leak trigger unavailable — see log" = "泄漏触发器不可用 — 请查看日志";
@@ -33,9 +31,7 @@
 "Preparing…" = "正在准备…";
 "Processing %d of %d…" = "正在处理第 %d / %d 个…";
 "Processing sideloaded apps…" = "正在处理侧载应用…";
-"Retry Exploit" = "重试漏洞利用";
 "Retrying exploit initialization" = "正在重试漏洞利用初始化";
-"Run Exploit" = "运行漏洞利用";
 "Running kernel R/W self-test" = "正在运行内核读写自检";
 "Sandbox escape failed. Check the log." = "沙盒逃逸失败。请查看日志。";
 "Scanning installed apps…" = "正在扫描已安装的应用…";

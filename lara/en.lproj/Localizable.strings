@@ -1,5 +1,4 @@
 /* English localization — active UI and kernel status strings. */
-"3-App Limit" = "3-App Limit";
 "Bypass 3 App Limit" = "Bypass 3 App Limit";
 "Calibrating kernel base" = "Calibrating kernel base";
 "Cancelled" = "Cancelled";
@@ -16,7 +15,6 @@
 "Initialize System before scanning installed apps." = "Initialize System before scanning installed apps.";
 "Initializing VFS…" = "Initializing VFS…";
 "Kernel R/W ready" = "Kernel R/W ready";
-"Kernel Read Write" = "Kernel Read Write";
 "Kernelcache offsets are missing." = "Kernelcache offsets are missing.";
 "lara" = "lara";
 "Leak trigger unavailable — see log" = "Leak trigger unavailable — see log";
@@ -33,9 +31,7 @@
 "Preparing…" = "Preparing…";
 "Processing %d of %d…" = "Processing %d of %d…";
 "Processing sideloaded apps…" = "Processing sideloaded apps…";
-"Retry Exploit" = "Retry Exploit";
 "Retrying exploit initialization" = "Retrying exploit initialization";
-"Run Exploit" = "Run Exploit";
 "Running kernel R/W self-test" = "Running kernel R/W self-test";
 "Sandbox escape failed. Check the log." = "Sandbox escape failed. Check the log.";
 "Scanning installed apps…" = "Scanning installed apps…";

@@ -265,7 +265,6 @@ struct AppsView: View {
                 let verified = result.filter { $0.bypassed }.count
                 status = LF("Verified %d of %d app(s); %d operation error(s).",
                             verified, result.count, summary.failed)
-                mgr.logmsg("(sbx) processed \(summary.processed) app(s); verified \(verified)/\(result.count); errors=\(summary.failed)")
             }
         }
     }

@@ -24,7 +24,6 @@ func installBundledKernelcacheIfNeeded() -> Bool {
 
     guard let source = Bundle.main.url(forResource: "kernelcache", withExtension: "bin"),
           let outpath = larakcpath() else {
-        globallogger.log("(fetchkcache) bundled kernelcache or Documents path missing")
         return false
     }
 
@@ -46,10 +45,8 @@ func installBundledKernelcacheIfNeeded() -> Bool {
     do {
         try fm.copyItem(at: source, to: outputURL)
         UserDefaults.standard.set(bundledHash, forKey: markerKey)
-        globallogger.log("(fetchkcache) bundled kernelcache installed in Documents")
         return true
     } catch {
-        globallogger.log("(fetchkcache) bundled kernelcache copy failed: \(error.localizedDescription)")
         return false
     }
 }
@@ -65,17 +62,14 @@ func fetchkcache() -> Bool {
           off_vnode_v_data != 0,
           off_namecache_nc_vp != 0,
           off_namecache_nc_child_tqe_next != 0 else {
-        globallogger.log("(fetchkcache) exploit, self proc/task, or offsets not ready")
         return false
     }
 
     guard let kcpath = syskcpath() else {
-        globallogger.log("(fetchkcache) failed to get kernelcache path")
         return false
     }
 
     guard let outpath = larakcpath() else {
-        globallogger.log("(fetchkcache) failed to get output path")
         return false
     }
 
@@ -90,7 +84,6 @@ func fetchkcache() -> Bool {
         vn_fileredirect(fakeread, kcCString, &ogvn, &ogvd)
     }
     if !redirect {
-        globallogger.log("(fetchkcache) failed to redirect vnode")
         return false
     }
 
@@ -123,7 +116,6 @@ func fetchkcache() -> Bool {
         }
 
         if n < 0 {
-            globallogger.log("(fetchkcache) failed to read kernelcache")
             return false
         }
 
@@ -138,7 +130,6 @@ func fetchkcache() -> Bool {
             }
 
             if w <= 0 {
-                globallogger.log("(fetchkcache) failed to write kernelcache")
                 return false
             }
 
@@ -149,12 +140,10 @@ func fetchkcache() -> Bool {
     }
 
     if !FileManager.default.fileExists(atPath: outpath) || totalBytes == 0 {
-        globallogger.log("(fetchkcache) kernelcache output missing")
         return false
     }
 
     guard let handle = FileHandle(forReadingAtPath: outpath) else {
-        globallogger.log("(fetchkcache) kernelcache output missing")
         return false
     }
 
@@ -163,10 +152,8 @@ func fetchkcache() -> Bool {
 
     guard magic.count == 2, magic[magic.startIndex] == 0x30, magic[magic.index(after: magic.startIndex)] == 0x84 else {
         unlink(outpath)
-        globallogger.log("(fetchkcache) invalid kernelcache output")
         return false
     }
 
-    globallogger.log("(fetchkcache) kernelcache fetch success!")
     return true
 }

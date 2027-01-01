@@ -13,7 +13,6 @@ func getbmhash() -> String? {
     let regex = try! NSRegularExpression(pattern: "^[A-Fa-f0-9]{64,128}$")
 
     guard let enumerator = fm.enumerator(atPath: path) else {
-        globallogger.log("(getbmhash) failed to enumerate path: \(path)")
         return nil
     }
 
@@ -22,11 +21,9 @@ func getbmhash() -> String? {
         let range = NSRange(name.startIndex..<name.endIndex, in: name)
 
         if regex.firstMatch(in: name, range: range) != nil {
-            globallogger.log("(getbmhash) matching hash found: \(name)")
             return name
         }
     }
 
-    globallogger.log("(getbmhash) no matching hash found")
     return nil
 }
