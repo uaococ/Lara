@@ -12,6 +12,7 @@
 "Disable OTA Updates" = "禁用 OTA 更新";
 "Disabling OTA updates…" = "正在禁用 OTA 更新…";
 "Done. Reboot to apply." = "已完成。重启后生效。";
+"Disabled" = "已禁用";
 "Enable OTA Updates + Cleanup" = "启用 OTA 更新并清理";
 "Enabling OTA updates…" = "正在启用 OTA 更新…";
 "Escaping sandbox…" = "正在逃逸沙盒…";
@@ -55,7 +56,6 @@
 "Preparing…" = "正在准备…";
 "Processing %d of %d…" = "正在处理第 %d / %d 个…";
 "Processing sideloaded apps…" = "正在处理侧载应用…";
-"Refresh State" = "刷新状态";
 "Refreshing OTA status…" = "正在刷新 OTA 状态…";
 "Respring" = "注销（Respring）";
 "Result" = "结果";
@@ -76,7 +76,6 @@
 "Starting exploit" = "正在启动漏洞利用";
 "Status" = "状态";
 "System initialization completed." = "系统初始化完成。";
-"Tap Refresh to read OTA daemon state." = "点击“刷新状态”读取 OTA 守护进程状态。";
 "Token" = "令牌";
 "Token copied." = "令牌已复制。";
 "Token issued for this boot." = "已签发本次开机有效的令牌。";
@@ -87,6 +86,7 @@
 "Walking kernel process list" = "正在遍历内核进程列表";
 "Run & Initialize System" = "启动并初始化系统";
 "%d of %d update daemons blocked." = "%d/%d 个更新守护进程已阻止。";
+"Not Disabled" = "未禁用";
 "Modifies launchd's disabled.plist through lara's VFS primitive. Enabling also resets the OTA catalog preference and the MobileGestalt internal flags. Reboot to apply." = "通过 lara 的 VFS 原语修改 launchd 的 disabled.plist。启用时还会重置 OTA 目录偏好和 MobileGestalt 内部标记。重启后生效。";
 "read" = "只读";
 "read-write" = "读写";

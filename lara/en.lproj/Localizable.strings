@@ -12,6 +12,7 @@
 "Disable OTA Updates" = "Disable OTA Updates";
 "Disabling OTA updates…" = "Disabling OTA updates…";
 "Done. Reboot to apply." = "Done. Reboot to apply.";
+"Disabled" = "Disabled";
 "Enable OTA Updates + Cleanup" = "Enable OTA Updates + Cleanup";
 "Enabling OTA updates…" = "Enabling OTA updates…";
 "Escaping sandbox…" = "Escaping sandbox…";
@@ -55,7 +56,6 @@
 "Preparing…" = "Preparing…";
 "Processing %d of %d…" = "Processing %d of %d…";
 "Processing sideloaded apps…" = "Processing sideloaded apps…";
-"Refresh State" = "Refresh State";
 "Refreshing OTA status…" = "Refreshing OTA status…";
 "Respring" = "Respring";
 "Result" = "Result";
@@ -76,7 +76,6 @@
 "Starting exploit" = "Starting exploit";
 "Status" = "Status";
 "System initialization completed." = "System initialization completed.";
-"Tap Refresh to read OTA daemon state." = "Tap Refresh to read OTA daemon state.";
 "Token" = "Token";
 "Token copied." = "Token copied.";
 "Token issued for this boot." = "Token issued for this boot.";
@@ -87,6 +86,7 @@
 "Walking kernel process list" = "Walking kernel process list";
 "Run & Initialize System" = "Run & Initialize System";
 "%d of %d update daemons blocked." = "%d of %d update daemons blocked.";
+"Not Disabled" = "Not Disabled";
 "Modifies launchd's disabled.plist through lara's VFS primitive. Enabling also resets the OTA catalog preference and the MobileGestalt internal flags. Reboot to apply." = "Modifies launchd's disabled.plist through lara's VFS primitive. Enabling also resets the OTA catalog preference and the MobileGestalt internal flags. Reboot to apply.";
 "read" = "read";
 "read-write" = "read-write";

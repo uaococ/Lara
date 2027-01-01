@@ -32,7 +32,10 @@ struct SandboxTokenView: View {
     var body: some View {
         List {
             Section("Status") {
-                if mgr.sbxready {
+                if tokenIssuedThisBoot {
+                    Label("Token issued for this boot.", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                } else if mgr.sbxready {
                     Label("Sandbox is ready.", systemImage: "checkmark.circle.fill")
                         .foregroundStyle(.green)
                 } else {
