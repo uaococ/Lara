@@ -1,7 +1,7 @@
 #!/bin/bash
 set -euo pipefail
 
-VERSION="1.0.29.7"
+VERSION="1.0.29.8"
 APP_NAME="lara"
 IPA_NAME="lara_v${VERSION}.ipa"
 APP_GROUP="group.com.roooot.lara"

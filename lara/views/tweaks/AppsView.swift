@@ -15,8 +15,7 @@ struct scannedapp: Identifiable, Hashable, Sendable {
 }
 
 private struct AppBypassSummary: Sendable {
-    let eligible: Int
-    let verified: Int
+    let processed: Int
     let failed: Int
 }
 
@@ -63,7 +62,11 @@ struct AppsView: View {
     nonisolated private static func isBypassed(_ path: String) -> Bool {
         errno = 0
         let size = path.withCString { getxattr($0, validationKey, nil, 0, 0, 0) }
-        return size < 0 && errno == ENOATTR
+        guard size < 0 && errno == ENOATTR else { return false }
+
+        var metadata = stat()
+        guard path.withCString({ stat($0, &metadata) }) == 0 else { return false }
+        return metadata.st_uid == uid_t(501) && metadata.st_gid == gid_t(501)
     }
 
     nonisolated private static func scanEligibleApps() -> [scannedapp] {
@@ -86,34 +89,37 @@ struct AppsView: View {
         }
     }
 
-    nonisolated private static func applyBypass(progress: @escaping (Int, Int) -> Void) -> AppBypassSummary {
-        let paths = candidateBundles()
-        var verified = 0
+    nonisolated private static func applyBypass(
+        apps: [scannedapp],
+        progress: @escaping (Int, Int) -> Void
+    ) -> AppBypassSummary {
+        let pendingApps = apps.filter { !$0.bypassed }
+        var processed = 0
         var failed = 0
 
-        for (index, path) in paths.enumerated() {
-            progress(index + 1, paths.count)
+        for (index, app) in pendingApps.enumerated() {
+            let path = app.bundlepath
+            progress(index + 1, pendingApps.count)
+            guard !isBypassed(path) else { continue }
+            processed += 1
+
+            var appFailed = false
             let ownerOK = path.withCString { apfs_own($0, uid_t(501), gid_t(501)) == 0 }
             if !ownerOK {
-                failed += 1
+                appFailed = true
             }
 
             errno = 0
             let removal = path.withCString { removexattr($0, validationKey, 0) }
             if removal != 0 && errno != ENOATTR {
-                failed += 1
+                appFailed = true
             }
 
-            errno = 0
-            let size = path.withCString { getxattr($0, validationKey, nil, 0, 0, 0) }
-            if size < 0 && errno == ENOATTR {
-                verified += 1
-            } else {
-                failed += 1
-            }
+            if !isBypassed(path) { appFailed = true }
+            if appFailed { failed += 1 }
         }
 
-        return AppBypassSummary(eligible: paths.count, verified: verified, failed: failed)
+        return AppBypassSummary(processed: processed, failed: failed)
     }
 
     private func loadAppIcon(bundlepath: String) -> UIImage? {
@@ -241,11 +247,12 @@ struct AppsView: View {
 
     private func startBypass() {
         guard mgr.sbxready, !bypassing, !scanning else { return }
+        let appsToProcess = scannedapps
         bypassing = true
         progressText = "Preparing…"
         status = ""
         DispatchQueue.global(qos: .userInitiated).async {
-            let summary = Self.applyBypass { current, total in
+            let summary = Self.applyBypass(apps: appsToProcess) { current, total in
                 DispatchQueue.main.async {
                     progressText = LF("Processing %d of %d…", current, total)
                 }
@@ -258,9 +265,10 @@ struct AppsView: View {
                 })
                 bypassing = false
                 progressText = ""
+                let verified = result.filter { $0.bypassed }.count
                 status = LF("Verified %d of %d app(s); %d operation error(s).",
-                            summary.verified, summary.eligible, summary.failed)
-                mgr.logmsg("(sbx) verified \(summary.verified)/\(summary.eligible) app(s); errors=\(summary.failed)")
+                            verified, result.count, summary.failed)
+                mgr.logmsg("(sbx) processed \(summary.processed) app(s); verified \(verified)/\(result.count); errors=\(summary.failed)")
             }
         }
     }
