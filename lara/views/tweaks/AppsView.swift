@@ -62,11 +62,7 @@ struct AppsView: View {
     nonisolated private static func isBypassed(_ path: String) -> Bool {
         errno = 0
         let size = path.withCString { getxattr($0, validationKey, nil, 0, 0, 0) }
-        guard size < 0 && errno == ENOATTR else { return false }
-
-        var metadata = stat()
-        guard path.withCString({ stat($0, &metadata) }) == 0 else { return false }
-        return metadata.st_uid == uid_t(501) && metadata.st_gid == gid_t(501)
+        return size < 0 && errno == ENOATTR
     }
 
     nonisolated private static func scanEligibleApps() -> [scannedapp] {
