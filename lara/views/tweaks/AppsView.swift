@@ -133,7 +133,7 @@ struct AppsView: View {
     }
 
     var body: some View {
-        List {
+        Group {
             Section {
                 Button {
                     startBypass()
@@ -156,7 +156,7 @@ struct AppsView: View {
                 }
             }
 
-            Section("Sideloaded Apps") {
+            Section {
                 if !mgr.sbxready {
                     Text("Initialize System before scanning installed apps.")
                         .foregroundStyle(.secondary)
@@ -201,21 +201,22 @@ struct AppsView: View {
                         }
                     }
                 }
-            }
-        }
-        .navigationTitle("3 App Bypass")
-        .toolbar {
-            ToolbarItem(placement: .navigationBarTrailing) {
-                Button {
-                    startScan()
-                } label: {
-                    if scanning {
-                        ProgressView()
-                    } else {
-                        Image(systemName: "arrow.clockwise")
+            } header: {
+                HStack {
+                    Text("Sideloaded Apps")
+                    Spacer()
+                    Button {
+                        startScan()
+                    } label: {
+                        if scanning {
+                            ProgressView()
+                                .controlSize(.small)
+                        } else {
+                            Image(systemName: "arrow.clockwise")
+                        }
                     }
+                    .disabled(!mgr.sbxready || scanning || bypassing)
                 }
-                .disabled(!mgr.sbxready || scanning || bypassing)
             }
         }
         .onAppear { startScan() }

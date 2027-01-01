@@ -21,60 +21,11 @@ struct ContentView: View {
         NavigationStack {
             List {
                 kernelReadWriteSection
-                Section {
-                    NavigationLink {
-                        AppsView()
-                    } label: {
-                        Label("Bypass 3 App Limit", systemImage: "app.badge")
-                            .foregroundStyle(.primary)
-                    }
-                }
-                Section {
-                    NavigationLink {
-                        OTAExtrasView(mgr: mgr)
-                    } label: {
-                        Label("OTA Update Controls", systemImage: "icloud.slash")
-                            .foregroundStyle(.primary)
-                    }
-                }
-                Section {
-                    NavigationLink {
-                        SandboxTokenView()
-                    } label: {
-                        Label("Issue Sandbox Token", systemImage: "key.horizontal")
-                            .foregroundStyle(.primary)
-                    }
-                }
-                Section {
-                    Button {
-                        mgr.respring()
-                    } label: {
-                        Label("Respring", systemImage: "arrow.clockwise")
-                            .foregroundStyle(.primary)
-                    }
-                    .disabled(mgr.respringInProgress || mgr.showrespring)
-                }
-            }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Text("\(appDisplayName) · \(appVersion)")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .frame(maxWidth: .infinity, alignment: .center)
-                    .padding(.vertical, 10)
+                AppsView()
             }
             .navigationTitle("lara")
             .onChange(of: scenePhase, perform: handleSetupScenePhase)
         }
-    }
-
-    private var appDisplayName: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleDisplayName") as? String
-            ?? Bundle.main.object(forInfoDictionaryKey: "CFBundleName") as? String
-            ?? "lara"
-    }
-
-    private var appVersion: String {
-        Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? ""
     }
 
     private var kernelReadWriteSection: some View {

@@ -14,6 +14,4 @@
 #import "apfs.h"
 #import "vfs.h"
 #import "sbx.h"
-#import "ota.h"
 
-long findcachedataoff(const char *mgkey);

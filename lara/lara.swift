@@ -15,13 +15,6 @@ struct lara: App {
         WindowGroup {
             ContentView()
                 .environmentObject(mgr)
-                .overlay {
-                    if mgr.showrespring {
-                        respringview()
-                            .brightness(-1.0)
-                            .ignoresSafeArea()
-                    }
-                }
                 .onAppear(perform: startProfileSetup)
                 .onChange(of: scenephase, perform: handleScenePhase)
                 .onReceive(NotificationCenter.default.publisher(for: UIApplication.willTerminateNotification)) { _ in
@@ -61,7 +54,7 @@ struct lara: App {
         case .background:
             handleBackground()
         case .active:
-            mgr.handleSceneBecameActive()
+            break
         @unknown default:
             break
         }

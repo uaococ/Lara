@@ -35,9 +35,9 @@ jobs:
       - name: upload verified IPA artifact
         uses: actions/upload-artifact@v4
         with:
-          name: lara_v1.0.29.10
+          name: lara_v9.9.9
           path: |
-            build/lara_v1.0.29.10.ipa
+            build/lara_v9.9.9.ipa
             build/xcodebuild.log
           if-no-files-found: error
           retention-days: 14
@@ -46,9 +46,9 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          VERSION_TAG: v1.0.29.10
-          RELEASE_TITLE: lara 1.0.29.10
-          IPA_PATH: build/lara_v1.0.29.10.ipa
+          VERSION_TAG: v9.9.9
+          RELEASE_TITLE: lara 9.9.9
+          IPA_PATH: build/lara_v9.9.9.ipa
         run: |
           for attempt in 1 2 3 4 5; do
             echo "Release publish attempt ${attempt}/5"

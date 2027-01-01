@@ -32,14 +32,12 @@ final class laramgr: ObservableObject {
     @Published var sbxattempted = false
     @Published var sbxfailed = false
     @Published var sbxrunning = false
-    @Published var showrespring = false
 
     private let cleanupQueue = DispatchQueue(label: "com.roooot.lara.cleanup")
     private var lifecycleGeneration: UInt64 = 0
     var lifecycleTeardownInFlight = false
     private var pendingTeardownReason: String?
     private var pendingTeardownCompletion: (() -> Void)?
-    var respringInProgress = false
 
     static let shared = laramgr()
     init() {}
@@ -136,29 +134,6 @@ final class laramgr: ObservableObject {
         }
     }
 
-    func respring() {
-        guard !showrespring, !respringInProgress else { return }
-        if lifecycleTeardownInFlight {
-            logmsg("(respring) waiting for lifecycle teardown to finish...")
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.respring() }
-            return
-        }
-        respringInProgress = true
-        logmsg("(respring) preparing: tearing down kernel state")
-        teardownForLifecycle(reason: "respring", completion: { [weak self] in
-            guard let self else { return }
-            self.respringInProgress = false
-            guard !self.lifecycleTeardownInFlight else { return }
-            self.logmsg("(respring) teardown complete; triggering respring overlay")
-            self.showrespring = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { [weak self] in
-                guard let self, self.showrespring else { return }
-                self.showrespring = false
-                self.logmsg("(respring) overlay cleared")
-            }
-        })
-    }
-
     func teardownForLifecycle(reason: String, completion: (() -> Void)? = nil) {
         print("[lifecycle] teardownForLifecycle reason=\(reason) inFlight=\(lifecycleTeardownInFlight) dsrunning=\(dsrunning) dsready=\(dsready)")
         fflush(stdout)
@@ -221,17 +196,6 @@ final class laramgr: ObservableObject {
         lifecycleTeardownInFlight = false
     }
 
-    func handleSceneBecameActive() {
-        if showrespring {
-            showrespring = false
-            logmsg("(respring) overlay cleared on foreground")
-        }
-    }
-
-    func handleSceneResignedActive(reason: String) {
-        teardownForLifecycle(reason: reason)
-    }
-
     func vfsinit(completion: ((Bool) -> Void)? = nil) {
         guard dsready, hasOffsets, !vfsrunning else { return }
         vfs_setlogcallback(Self.vfslogcallback)
@@ -289,93 +253,5 @@ final class laramgr: ObservableObject {
             laramgr.shared.vfsinitlog += "(vfs) " + text + "\n"
             laramgr.shared.logmsg("(vfs) " + text)
         }
-    }
-
-    func vfsread(path: String, maxSize: Int = 512 * 1024) -> Data? {
-        guard vfsready else { return nil }
-        let size = vfs_filesize(path)
-        guard size > 0 else { return nil }
-        let count = min(Int(size), maxSize)
-        var buffer = [UInt8](repeating: 0, count: count)
-        let readCount = vfs_read(path, &buffer, count, 0)
-        guard readCount > 0 else { return nil }
-        return Data(buffer.prefix(Int(readCount)))
-    }
-
-    nonisolated private static func clearImmutableForOverwriteIfNeeded(path: String) -> String? {
-        guard ProcessInfo.processInfo.operatingSystemVersion.majorVersion == 16,
-              let attributes = try? FileManager.default.attributesOfItem(atPath: path) else { return nil }
-        var updates: [FileAttributeKey: Any] = [:]
-        if (attributes[.immutable] as? NSNumber)?.boolValue == true { updates[.immutable] = false }
-        if (attributes[.appendOnly] as? NSNumber)?.boolValue == true { updates[.appendOnly] = false }
-        guard !updates.isEmpty else { return nil }
-        do {
-            try FileManager.default.setAttributes(updates, ofItemAtPath: path)
-            return nil
-        } catch {
-            return "clear immutable failed: \(error.localizedDescription)"
-        }
-    }
-
-    nonisolated private static func vfsOverwrite(data: Data, target: String, ready: Bool) -> Bool {
-        guard ready else { return false }
-        let temp = NSTemporaryDirectory() + "vfs_src_\(arc4random()).bin"
-        do { try data.write(to: URL(fileURLWithPath: temp)) } catch { return false }
-        let result = vfs_overwritefile(target, temp)
-        try? FileManager.default.removeItem(atPath: temp)
-        return result == 0
-    }
-
-    nonisolated private static func sbxOverwrite(path: String, data: Data) -> (Bool, String) {
-        let immutableMessage = clearImmutableForOverwriteIfNeeded(path: path)
-        let fd = open(path, O_WRONLY | O_CREAT | O_TRUNC, 0o644)
-        guard fd >= 0 else {
-            let prefix = immutableMessage.map { "\($0), " } ?? ""
-            return (false, "\(prefix)sbx open failed: errno=\(errno) \(String(cString: strerror(errno)))")
-        }
-        defer { close(fd) }
-        var written = 0
-        let writeOK = data.withUnsafeBytes { bytes -> Bool in
-            guard let base = bytes.baseAddress else { return bytes.count == 0 }
-            while written < bytes.count {
-                let amount = write(fd, base.advanced(by: written), bytes.count - written)
-                if amount <= 0 { return false }
-                written += amount
-            }
-            return true
-        }
-        guard writeOK, ftruncate(fd, off_t(written)) == 0 else {
-            return (false, "sbx write failed: errno=\(errno) \(String(cString: strerror(errno)))")
-        }
-        return (true, "ok (\(written) bytes)")
-    }
-
-    nonisolated private static func performOverwrite(target: String, data: Data,
-                                                     sbxReady: Bool, vfsReady: Bool,
-                                                     fallbackVFS: Bool) -> (ok: Bool, message: String) {
-        let result = sbxReady ? sbxOverwrite(path: target, data: data) : (false, "sbx not ready")
-        if result.0 { return (true, result.1) }
-        guard fallbackVFS else { return (false, result.1) }
-        let ok = vfsOverwrite(data: data, target: target, ready: vfsReady)
-        return ok ? (true, "vfs overwrite ok") : (false, result.1 + (vfsReady ? ", vfs overwrite failed" : ", vfs not ready"))
-    }
-
-    @discardableResult
-    func lara_overwritefile(target: String, data: Data, sbxReady: Bool, vfsReady: Bool,
-                            fallback_vfs: Bool = true) async -> (ok: Bool, message: String) {
-        await withCheckedContinuation { continuation in
-            DispatchQueue.global(qos: .utility).async {
-                continuation.resume(returning: Self.performOverwrite(target: target, data: data,
-                                                                     sbxReady: sbxReady,
-                                                                     vfsReady: vfsReady,
-                                                                     fallbackVFS: fallback_vfs))
-            }
-        }
-    }
-
-    func sbxissuetoken(extClass: String, path: String) -> String? {
-        guard sbxready, let token = sbx_issue_token(extClass, path) else { return nil }
-        defer { sbx_freestr(token) }
-        return String(cString: token)
     }
 }
