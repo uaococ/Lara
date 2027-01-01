@@ -32,14 +32,15 @@ jobs:
           chmod +x scripts/build_ipa.sh
           ./scripts/build_ipa.sh
 
-      - name: upload pull request artifact
-        if: github.event_name == 'pull_request'
+      - name: upload verified IPA artifact
         uses: actions/upload-artifact@v4
         with:
           name: lara_v1.0.29.9
           path: |
             build/lara_v1.0.29.9.ipa
             build/xcodebuild.log
+          if-no-files-found: error
+          retention-days: 14
 
       - name: publish release with blank notes
         if: github.event_name != 'pull_request'
@@ -49,12 +50,21 @@ jobs:
           RELEASE_TITLE: lara 1.0.29.9
           IPA_PATH: build/lara_v1.0.29.9.ipa
         run: |
-          if gh release view "$VERSION_TAG" --repo uaococ/Lara >/dev/null 2>&1; then
-            gh release edit "$VERSION_TAG" --repo uaococ/Lara --title "$RELEASE_TITLE" --notes ""
-            gh release upload "$VERSION_TAG" "$IPA_PATH" --clobber --repo uaococ/Lara
-          else
-            gh release create "$VERSION_TAG" "$IPA_PATH" --repo uaococ/Lara \
-              --target "$GITHUB_SHA" \
-              --title "$RELEASE_TITLE" \
-              --notes ""
-          fi
+          for attempt in 1 2 3 4 5; do
+            echo "Release publish attempt ${attempt}/5"
+            if gh release view "$VERSION_TAG" --repo uaococ/Lara >/dev/null 2>&1; then
+              gh release edit "$VERSION_TAG" --repo uaococ/Lara --title "$RELEASE_TITLE" --notes "" || \
+                echo "Release metadata update failed; continuing with IPA upload."
+              if gh release upload "$VERSION_TAG" "$IPA_PATH" --clobber --repo uaococ/Lara; then
+                exit 0
+              fi
+            elif gh release create "$VERSION_TAG" "$IPA_PATH" --repo uaococ/Lara \
+                --target "$GITHUB_SHA" \
+                --title "$RELEASE_TITLE" \
+                --notes ""; then
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "Release publishing failed after 5 attempts; the verified IPA artifact is retained." >&2
+          exit 1
